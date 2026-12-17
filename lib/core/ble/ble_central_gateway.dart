@@ -47,6 +47,12 @@ abstract interface class DisplayTransportGateway {
   Future<void> connect({
     required String deviceId,
     required String deviceName,
+    required String clientId,
+    required String displayName,
+    String? counterFilterId,
+  });
+  Future<void> updateSubscription({
+    required String displayName,
     String? counterFilterId,
   });
   Future<void> disconnect();
@@ -54,7 +60,7 @@ abstract interface class DisplayTransportGateway {
   Future<void> dispose();
 }
 
-/// Persistent bidirectional BLE Central client for 순번표시하기.
+/// Persistent bidirectional BLE Central client for 순번표시하기 (1:N Display).
 class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
   FlutterReactiveBleDisplayGateway([FlutterReactiveBle? ble])
     : _ble = ble ?? FlutterReactiveBle();
@@ -65,7 +71,6 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
   static final Uuid _txUuid = Uuid.parse(AppConstants.txCharacteristicUuid);
 
   final FlutterReactiveBle _ble;
-  final String _clientId = 'display_${_uuidGen.v4().substring(0, 8)}';
   final StreamController<DisplayConnectionStatus> _statusCtrl =
       StreamController<DisplayConnectionStatus>.broadcast();
   final StreamController<QueueDisplaySnapshot> _snapshotCtrl =
@@ -79,6 +84,8 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
   Timer? _reconnectTimer;
   Timer? _pingTimer;
 
+  String _clientId = 'display_default';
+  String _displayName = AppConstants.appName;
   String? _targetDeviceId;
   String? _targetDeviceName;
   String? _counterFilterId;
@@ -156,14 +163,33 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
   Future<void> connect({
     required String deviceId,
     required String deviceName,
+    required String clientId,
+    required String displayName,
     String? counterFilterId,
   }) async {
     _targetDeviceId = deviceId;
     _targetDeviceName = deviceName;
+    _clientId = clientId;
+    _displayName = displayName;
     _counterFilterId = counterFilterId;
     _shouldStayConnected = true;
     _reconnectTimer?.cancel();
     await _establishConnection();
+  }
+
+  @override
+  Future<void> updateSubscription({
+    required String displayName,
+    String? counterFilterId,
+  }) async {
+    _displayName = displayName;
+    _counterFilterId = counterFilterId;
+    if (_status != DisplayConnectionStatus.connected) return;
+    await _sendCommand('display.subscribe', <String, dynamic>{
+      'displayName': _displayName,
+      if (_counterFilterId != null && _counterFilterId!.isNotEmpty)
+        'counterId': _counterFilterId,
+    });
   }
 
   Future<void> _establishConnection() async {
@@ -251,7 +277,7 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
       _emitStatus(DisplayConnectionStatus.connected);
       await _sendCommand('client.register', <String, dynamic>{
         'role': 'display',
-        'displayName': '순번표시하기',
+        'displayName': _displayName,
         if (_counterFilterId != null && _counterFilterId!.isNotEmpty)
           'counterId': _counterFilterId,
       });
@@ -374,6 +400,9 @@ class MockDisplayTransportGateway implements DisplayTransportGateway {
       StreamController<String>.broadcast();
 
   DisplayConnectionStatus _status = DisplayConnectionStatus.idle;
+  String? lastRegisteredClientId;
+  String? lastSubscribedDisplayName;
+  String? lastSubscribedCounterFilterId;
 
   @override
   Stream<DisplayConnectionStatus> get statusStream => _statusCtrl.stream;
@@ -403,10 +432,24 @@ class MockDisplayTransportGateway implements DisplayTransportGateway {
   Future<void> connect({
     required String deviceId,
     required String deviceName,
+    required String clientId,
+    required String displayName,
     String? counterFilterId,
   }) async {
+    lastRegisteredClientId = clientId;
+    lastSubscribedDisplayName = displayName;
+    lastSubscribedCounterFilterId = counterFilterId;
     _status = DisplayConnectionStatus.connected;
     _statusCtrl.add(_status);
+  }
+
+  @override
+  Future<void> updateSubscription({
+    required String displayName,
+    String? counterFilterId,
+  }) async {
+    lastSubscribedDisplayName = displayName;
+    lastSubscribedCounterFilterId = counterFilterId;
   }
 
   @override

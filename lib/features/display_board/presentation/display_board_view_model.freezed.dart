@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$DisplayBoardUiState {
 
- QueueDisplaySnapshot get snapshot; DisplayConnectionStatus get connectionStatus; String? get connectedDeviceName; String? get connectedDeviceId; String? get counterFilterId; String get storeTitle; String get announcement; bool get isDarkMode; bool get callHighlightActive; String? get lastError;
+ QueueDisplaySnapshot get snapshot; DisplayConnectionStatus get connectionStatus; String? get clientId; String get displayName; String? get connectedDeviceName; String? get connectedDeviceId; String? get counterFilterId; String get storeTitle; String get announcement; bool get isDarkMode; bool get soundEnabled; bool get callHighlightActive; String? get lastError;
 /// Create a copy of DisplayBoardUiState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +27,20 @@ $DisplayBoardUiStateCopyWith<DisplayBoardUiState> get copyWith => _$DisplayBoard
 @override
 bool operator ==(Object other) {
   final _this = this as DisplayBoardUiState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is DisplayBoardUiState&&(identical(other.snapshot, _this.snapshot) || other.snapshot == _this.snapshot)&&(identical(other.connectionStatus, _this.connectionStatus) || other.connectionStatus == _this.connectionStatus)&&(identical(other.connectedDeviceName, _this.connectedDeviceName) || other.connectedDeviceName == _this.connectedDeviceName)&&(identical(other.connectedDeviceId, _this.connectedDeviceId) || other.connectedDeviceId == _this.connectedDeviceId)&&(identical(other.counterFilterId, _this.counterFilterId) || other.counterFilterId == _this.counterFilterId)&&(identical(other.storeTitle, _this.storeTitle) || other.storeTitle == _this.storeTitle)&&(identical(other.announcement, _this.announcement) || other.announcement == _this.announcement)&&(identical(other.isDarkMode, _this.isDarkMode) || other.isDarkMode == _this.isDarkMode)&&(identical(other.callHighlightActive, _this.callHighlightActive) || other.callHighlightActive == _this.callHighlightActive)&&(identical(other.lastError, _this.lastError) || other.lastError == _this.lastError));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is DisplayBoardUiState&&(identical(other.snapshot, _this.snapshot) || other.snapshot == _this.snapshot)&&(identical(other.connectionStatus, _this.connectionStatus) || other.connectionStatus == _this.connectionStatus)&&(identical(other.clientId, _this.clientId) || other.clientId == _this.clientId)&&(identical(other.displayName, _this.displayName) || other.displayName == _this.displayName)&&(identical(other.connectedDeviceName, _this.connectedDeviceName) || other.connectedDeviceName == _this.connectedDeviceName)&&(identical(other.connectedDeviceId, _this.connectedDeviceId) || other.connectedDeviceId == _this.connectedDeviceId)&&(identical(other.counterFilterId, _this.counterFilterId) || other.counterFilterId == _this.counterFilterId)&&(identical(other.storeTitle, _this.storeTitle) || other.storeTitle == _this.storeTitle)&&(identical(other.announcement, _this.announcement) || other.announcement == _this.announcement)&&(identical(other.isDarkMode, _this.isDarkMode) || other.isDarkMode == _this.isDarkMode)&&(identical(other.soundEnabled, _this.soundEnabled) || other.soundEnabled == _this.soundEnabled)&&(identical(other.callHighlightActive, _this.callHighlightActive) || other.callHighlightActive == _this.callHighlightActive)&&(identical(other.lastError, _this.lastError) || other.lastError == _this.lastError));
 }
 
 
 @override
 int get hashCode {
   final _this = this as DisplayBoardUiState;
-  return Object.hash(runtimeType,_this.snapshot,_this.connectionStatus,_this.connectedDeviceName,_this.connectedDeviceId,_this.counterFilterId,_this.storeTitle,_this.announcement,_this.isDarkMode,_this.callHighlightActive,_this.lastError);
+  return Object.hash(runtimeType,_this.snapshot,_this.connectionStatus,_this.clientId,_this.displayName,_this.connectedDeviceName,_this.connectedDeviceId,_this.counterFilterId,_this.storeTitle,_this.announcement,_this.isDarkMode,_this.soundEnabled,_this.callHighlightActive,_this.lastError);
 }
 
 @override
 String toString() {
   final _this = this as DisplayBoardUiState;
-  return 'DisplayBoardUiState(snapshot: ${_this.snapshot}, connectionStatus: ${_this.connectionStatus}, connectedDeviceName: ${_this.connectedDeviceName}, connectedDeviceId: ${_this.connectedDeviceId}, counterFilterId: ${_this.counterFilterId}, storeTitle: ${_this.storeTitle}, announcement: ${_this.announcement}, isDarkMode: ${_this.isDarkMode}, callHighlightActive: ${_this.callHighlightActive}, lastError: ${_this.lastError})';
+  return 'DisplayBoardUiState(snapshot: ${_this.snapshot}, connectionStatus: ${_this.connectionStatus}, clientId: ${_this.clientId}, displayName: ${_this.displayName}, connectedDeviceName: ${_this.connectedDeviceName}, connectedDeviceId: ${_this.connectedDeviceId}, counterFilterId: ${_this.counterFilterId}, storeTitle: ${_this.storeTitle}, announcement: ${_this.announcement}, isDarkMode: ${_this.isDarkMode}, soundEnabled: ${_this.soundEnabled}, callHighlightActive: ${_this.callHighlightActive}, lastError: ${_this.lastError})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $DisplayBoardUiStateCopyWith<$Res>  {
   factory $DisplayBoardUiStateCopyWith(DisplayBoardUiState value, $Res Function(DisplayBoardUiState) _then) = _$DisplayBoardUiStateCopyWithImpl;
 @useResult
 $Res call({
- QueueDisplaySnapshot snapshot, DisplayConnectionStatus connectionStatus, String? connectedDeviceName, String? connectedDeviceId, String? counterFilterId, String storeTitle, String announcement, bool isDarkMode, bool callHighlightActive, String? lastError
+ QueueDisplaySnapshot snapshot, DisplayConnectionStatus connectionStatus, String? clientId, String displayName, String? connectedDeviceName, String? connectedDeviceId, String? counterFilterId, String storeTitle, String announcement, bool isDarkMode, bool soundEnabled, bool callHighlightActive, String? lastError
 });
 
 
@@ -68,16 +68,19 @@ class _$DisplayBoardUiStateCopyWithImpl<$Res>
 
 /// Create a copy of DisplayBoardUiState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? snapshot = null,Object? connectionStatus = null,Object? connectedDeviceName = freezed,Object? connectedDeviceId = freezed,Object? counterFilterId = freezed,Object? storeTitle = null,Object? announcement = null,Object? isDarkMode = null,Object? callHighlightActive = null,Object? lastError = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? snapshot = null,Object? connectionStatus = null,Object? clientId = freezed,Object? displayName = null,Object? connectedDeviceName = freezed,Object? connectedDeviceId = freezed,Object? counterFilterId = freezed,Object? storeTitle = null,Object? announcement = null,Object? isDarkMode = null,Object? soundEnabled = null,Object? callHighlightActive = null,Object? lastError = freezed,}) {
   return _then(DisplayBoardUiState(
 snapshot: null == snapshot ? _self.snapshot : snapshot // ignore: cast_nullable_to_non_nullable
 as QueueDisplaySnapshot,connectionStatus: null == connectionStatus ? _self.connectionStatus : connectionStatus // ignore: cast_nullable_to_non_nullable
-as DisplayConnectionStatus,connectedDeviceName: freezed == connectedDeviceName ? _self.connectedDeviceName : connectedDeviceName // ignore: cast_nullable_to_non_nullable
+as DisplayConnectionStatus,clientId: freezed == clientId ? _self.clientId : clientId // ignore: cast_nullable_to_non_nullable
+as String?,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
+as String,connectedDeviceName: freezed == connectedDeviceName ? _self.connectedDeviceName : connectedDeviceName // ignore: cast_nullable_to_non_nullable
 as String?,connectedDeviceId: freezed == connectedDeviceId ? _self.connectedDeviceId : connectedDeviceId // ignore: cast_nullable_to_non_nullable
 as String?,counterFilterId: freezed == counterFilterId ? _self.counterFilterId : counterFilterId // ignore: cast_nullable_to_non_nullable
 as String?,storeTitle: null == storeTitle ? _self.storeTitle : storeTitle // ignore: cast_nullable_to_non_nullable
 as String,announcement: null == announcement ? _self.announcement : announcement // ignore: cast_nullable_to_non_nullable
 as String,isDarkMode: null == isDarkMode ? _self.isDarkMode : isDarkMode // ignore: cast_nullable_to_non_nullable
+as bool,soundEnabled: null == soundEnabled ? _self.soundEnabled : soundEnabled // ignore: cast_nullable_to_non_nullable
 as bool,callHighlightActive: null == callHighlightActive ? _self.callHighlightActive : callHighlightActive // ignore: cast_nullable_to_non_nullable
 as bool,lastError: freezed == lastError ? _self.lastError : lastError // ignore: cast_nullable_to_non_nullable
 as String?,
@@ -174,10 +177,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( QueueDisplaySnapshot snapshot,  DisplayConnectionStatus connectionStatus,  String? connectedDeviceName,  String? connectedDeviceId,  String? counterFilterId,  String storeTitle,  String announcement,  bool isDarkMode,  bool callHighlightActive,  String? lastError)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( QueueDisplaySnapshot snapshot,  DisplayConnectionStatus connectionStatus,  String? clientId,  String displayName,  String? connectedDeviceName,  String? connectedDeviceId,  String? counterFilterId,  String storeTitle,  String announcement,  bool isDarkMode,  bool soundEnabled,  bool callHighlightActive,  String? lastError)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _DisplayBoardUiState() when $default != null:
-return $default(_that.snapshot,_that.connectionStatus,_that.connectedDeviceName,_that.connectedDeviceId,_that.counterFilterId,_that.storeTitle,_that.announcement,_that.isDarkMode,_that.callHighlightActive,_that.lastError);case _:
+return $default(_that.snapshot,_that.connectionStatus,_that.clientId,_that.displayName,_that.connectedDeviceName,_that.connectedDeviceId,_that.counterFilterId,_that.storeTitle,_that.announcement,_that.isDarkMode,_that.soundEnabled,_that.callHighlightActive,_that.lastError);case _:
   return orElse();
 
 }
@@ -195,10 +198,10 @@ return $default(_that.snapshot,_that.connectionStatus,_that.connectedDeviceName,
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( QueueDisplaySnapshot snapshot,  DisplayConnectionStatus connectionStatus,  String? connectedDeviceName,  String? connectedDeviceId,  String? counterFilterId,  String storeTitle,  String announcement,  bool isDarkMode,  bool callHighlightActive,  String? lastError)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( QueueDisplaySnapshot snapshot,  DisplayConnectionStatus connectionStatus,  String? clientId,  String displayName,  String? connectedDeviceName,  String? connectedDeviceId,  String? counterFilterId,  String storeTitle,  String announcement,  bool isDarkMode,  bool soundEnabled,  bool callHighlightActive,  String? lastError)  $default,) {final _that = this;
 switch (_that) {
 case _DisplayBoardUiState():
-return $default(_that.snapshot,_that.connectionStatus,_that.connectedDeviceName,_that.connectedDeviceId,_that.counterFilterId,_that.storeTitle,_that.announcement,_that.isDarkMode,_that.callHighlightActive,_that.lastError);case _:
+return $default(_that.snapshot,_that.connectionStatus,_that.clientId,_that.displayName,_that.connectedDeviceName,_that.connectedDeviceId,_that.counterFilterId,_that.storeTitle,_that.announcement,_that.isDarkMode,_that.soundEnabled,_that.callHighlightActive,_that.lastError);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -215,10 +218,10 @@ return $default(_that.snapshot,_that.connectionStatus,_that.connectedDeviceName,
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( QueueDisplaySnapshot snapshot,  DisplayConnectionStatus connectionStatus,  String? connectedDeviceName,  String? connectedDeviceId,  String? counterFilterId,  String storeTitle,  String announcement,  bool isDarkMode,  bool callHighlightActive,  String? lastError)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( QueueDisplaySnapshot snapshot,  DisplayConnectionStatus connectionStatus,  String? clientId,  String displayName,  String? connectedDeviceName,  String? connectedDeviceId,  String? counterFilterId,  String storeTitle,  String announcement,  bool isDarkMode,  bool soundEnabled,  bool callHighlightActive,  String? lastError)?  $default,) {final _that = this;
 switch (_that) {
 case _DisplayBoardUiState() when $default != null:
-return $default(_that.snapshot,_that.connectionStatus,_that.connectedDeviceName,_that.connectedDeviceId,_that.counterFilterId,_that.storeTitle,_that.announcement,_that.isDarkMode,_that.callHighlightActive,_that.lastError);case _:
+return $default(_that.snapshot,_that.connectionStatus,_that.clientId,_that.displayName,_that.connectedDeviceName,_that.connectedDeviceId,_that.counterFilterId,_that.storeTitle,_that.announcement,_that.isDarkMode,_that.soundEnabled,_that.callHighlightActive,_that.lastError);case _:
   return null;
 
 }
@@ -229,18 +232,21 @@ return $default(_that.snapshot,_that.connectionStatus,_that.connectedDeviceName,
 /// @nodoc
 
 
-class _DisplayBoardUiState implements DisplayBoardUiState {
-  const _DisplayBoardUiState({required this.snapshot, this.connectionStatus = DisplayConnectionStatus.idle, this.connectedDeviceName, this.connectedDeviceId, this.counterFilterId, this.storeTitle = AppConstants.appName, this.announcement = AppConstants.defaultAnnouncement, this.isDarkMode = true, this.callHighlightActive = false, this.lastError});
+class _DisplayBoardUiState extends DisplayBoardUiState {
+  const _DisplayBoardUiState({required this.snapshot, this.connectionStatus = DisplayConnectionStatus.idle, this.clientId, this.displayName = '전광판', this.connectedDeviceName, this.connectedDeviceId, this.counterFilterId, this.storeTitle = AppConstants.appName, this.announcement = AppConstants.defaultAnnouncement, this.isDarkMode = true, this.soundEnabled = true, this.callHighlightActive = false, this.lastError}): super._();
   
 
 @override final  QueueDisplaySnapshot snapshot;
 @override@JsonKey() final  DisplayConnectionStatus connectionStatus;
+@override final  String? clientId;
+@override@JsonKey() final  String displayName;
 @override final  String? connectedDeviceName;
 @override final  String? connectedDeviceId;
 @override final  String? counterFilterId;
 @override@JsonKey() final  String storeTitle;
 @override@JsonKey() final  String announcement;
 @override@JsonKey() final  bool isDarkMode;
+@override@JsonKey() final  bool soundEnabled;
 @override@JsonKey() final  bool callHighlightActive;
 @override final  String? lastError;
 
@@ -254,18 +260,18 @@ _$DisplayBoardUiStateCopyWith<_DisplayBoardUiState> get copyWith => __$DisplayBo
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _DisplayBoardUiState&&(identical(other.snapshot, snapshot) || other.snapshot == snapshot)&&(identical(other.connectionStatus, connectionStatus) || other.connectionStatus == connectionStatus)&&(identical(other.connectedDeviceName, connectedDeviceName) || other.connectedDeviceName == connectedDeviceName)&&(identical(other.connectedDeviceId, connectedDeviceId) || other.connectedDeviceId == connectedDeviceId)&&(identical(other.counterFilterId, counterFilterId) || other.counterFilterId == counterFilterId)&&(identical(other.storeTitle, storeTitle) || other.storeTitle == storeTitle)&&(identical(other.announcement, announcement) || other.announcement == announcement)&&(identical(other.isDarkMode, isDarkMode) || other.isDarkMode == isDarkMode)&&(identical(other.callHighlightActive, callHighlightActive) || other.callHighlightActive == callHighlightActive)&&(identical(other.lastError, lastError) || other.lastError == lastError));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _DisplayBoardUiState&&(identical(other.snapshot, snapshot) || other.snapshot == snapshot)&&(identical(other.connectionStatus, connectionStatus) || other.connectionStatus == connectionStatus)&&(identical(other.clientId, clientId) || other.clientId == clientId)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.connectedDeviceName, connectedDeviceName) || other.connectedDeviceName == connectedDeviceName)&&(identical(other.connectedDeviceId, connectedDeviceId) || other.connectedDeviceId == connectedDeviceId)&&(identical(other.counterFilterId, counterFilterId) || other.counterFilterId == counterFilterId)&&(identical(other.storeTitle, storeTitle) || other.storeTitle == storeTitle)&&(identical(other.announcement, announcement) || other.announcement == announcement)&&(identical(other.isDarkMode, isDarkMode) || other.isDarkMode == isDarkMode)&&(identical(other.soundEnabled, soundEnabled) || other.soundEnabled == soundEnabled)&&(identical(other.callHighlightActive, callHighlightActive) || other.callHighlightActive == callHighlightActive)&&(identical(other.lastError, lastError) || other.lastError == lastError));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,snapshot,connectionStatus,connectedDeviceName,connectedDeviceId,counterFilterId,storeTitle,announcement,isDarkMode,callHighlightActive,lastError);
+    return Object.hash(runtimeType,snapshot,connectionStatus,clientId,displayName,connectedDeviceName,connectedDeviceId,counterFilterId,storeTitle,announcement,isDarkMode,soundEnabled,callHighlightActive,lastError);
 }
 
 @override
 String toString() {
-    return 'DisplayBoardUiState(snapshot: $snapshot, connectionStatus: $connectionStatus, connectedDeviceName: $connectedDeviceName, connectedDeviceId: $connectedDeviceId, counterFilterId: $counterFilterId, storeTitle: $storeTitle, announcement: $announcement, isDarkMode: $isDarkMode, callHighlightActive: $callHighlightActive, lastError: $lastError)';
+    return 'DisplayBoardUiState(snapshot: $snapshot, connectionStatus: $connectionStatus, clientId: $clientId, displayName: $displayName, connectedDeviceName: $connectedDeviceName, connectedDeviceId: $connectedDeviceId, counterFilterId: $counterFilterId, storeTitle: $storeTitle, announcement: $announcement, isDarkMode: $isDarkMode, soundEnabled: $soundEnabled, callHighlightActive: $callHighlightActive, lastError: $lastError)';
 }
 
 
@@ -276,7 +282,7 @@ abstract mixin class _$DisplayBoardUiStateCopyWith<$Res> implements $DisplayBoar
   factory _$DisplayBoardUiStateCopyWith(_DisplayBoardUiState value, $Res Function(_DisplayBoardUiState) _then) = __$DisplayBoardUiStateCopyWithImpl;
 @override @useResult
 $Res call({
- QueueDisplaySnapshot snapshot, DisplayConnectionStatus connectionStatus, String? connectedDeviceName, String? connectedDeviceId, String? counterFilterId, String storeTitle, String announcement, bool isDarkMode, bool callHighlightActive, String? lastError
+ QueueDisplaySnapshot snapshot, DisplayConnectionStatus connectionStatus, String? clientId, String displayName, String? connectedDeviceName, String? connectedDeviceId, String? counterFilterId, String storeTitle, String announcement, bool isDarkMode, bool soundEnabled, bool callHighlightActive, String? lastError
 });
 
 
@@ -293,16 +299,19 @@ class __$DisplayBoardUiStateCopyWithImpl<$Res>
 
 /// Create a copy of DisplayBoardUiState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? snapshot = null,Object? connectionStatus = null,Object? connectedDeviceName = freezed,Object? connectedDeviceId = freezed,Object? counterFilterId = freezed,Object? storeTitle = null,Object? announcement = null,Object? isDarkMode = null,Object? callHighlightActive = null,Object? lastError = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? snapshot = null,Object? connectionStatus = null,Object? clientId = freezed,Object? displayName = null,Object? connectedDeviceName = freezed,Object? connectedDeviceId = freezed,Object? counterFilterId = freezed,Object? storeTitle = null,Object? announcement = null,Object? isDarkMode = null,Object? soundEnabled = null,Object? callHighlightActive = null,Object? lastError = freezed,}) {
   return _then(_DisplayBoardUiState(
 snapshot: null == snapshot ? _self.snapshot : snapshot // ignore: cast_nullable_to_non_nullable
 as QueueDisplaySnapshot,connectionStatus: null == connectionStatus ? _self.connectionStatus : connectionStatus // ignore: cast_nullable_to_non_nullable
-as DisplayConnectionStatus,connectedDeviceName: freezed == connectedDeviceName ? _self.connectedDeviceName : connectedDeviceName // ignore: cast_nullable_to_non_nullable
+as DisplayConnectionStatus,clientId: freezed == clientId ? _self.clientId : clientId // ignore: cast_nullable_to_non_nullable
+as String?,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
+as String,connectedDeviceName: freezed == connectedDeviceName ? _self.connectedDeviceName : connectedDeviceName // ignore: cast_nullable_to_non_nullable
 as String?,connectedDeviceId: freezed == connectedDeviceId ? _self.connectedDeviceId : connectedDeviceId // ignore: cast_nullable_to_non_nullable
 as String?,counterFilterId: freezed == counterFilterId ? _self.counterFilterId : counterFilterId // ignore: cast_nullable_to_non_nullable
 as String?,storeTitle: null == storeTitle ? _self.storeTitle : storeTitle // ignore: cast_nullable_to_non_nullable
 as String,announcement: null == announcement ? _self.announcement : announcement // ignore: cast_nullable_to_non_nullable
 as String,isDarkMode: null == isDarkMode ? _self.isDarkMode : isDarkMode // ignore: cast_nullable_to_non_nullable
+as bool,soundEnabled: null == soundEnabled ? _self.soundEnabled : soundEnabled // ignore: cast_nullable_to_non_nullable
 as bool,callHighlightActive: null == callHighlightActive ? _self.callHighlightActive : callHighlightActive // ignore: cast_nullable_to_non_nullable
 as bool,lastError: freezed == lastError ? _self.lastError : lastError // ignore: cast_nullable_to_non_nullable
 as String?,

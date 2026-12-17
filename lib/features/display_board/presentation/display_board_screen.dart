@@ -31,7 +31,7 @@ class _DisplayBoardScreenState extends ConsumerState<DisplayBoardScreen> {
   @override
   Widget build(BuildContext context) {
     final ui = ref.watch(displayBoardViewModelProvider);
-    final snapshot = ui.snapshot;
+    final snapshot = ui.effectiveSnapshot;
     final isLandscape =
         MediaQuery.of(context).size.width >= MediaQuery.of(context).size.height;
 

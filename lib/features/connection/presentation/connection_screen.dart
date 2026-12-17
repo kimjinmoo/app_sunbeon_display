@@ -61,6 +61,8 @@ class _ConnectionScreenState extends ConsumerState<ConnectionScreen> {
   @override
   Widget build(BuildContext context) {
     final ui = ref.watch(displayBoardViewModelProvider);
+    final isConnected =
+        ui.connectionStatus == DisplayConnectionStatus.connected;
 
     return Scaffold(
       appBar: AppBar(title: const Text('순번관리하기 연결 (BLE)')),
@@ -68,28 +70,46 @@ class _ConnectionScreenState extends ConsumerState<ConnectionScreen> {
         padding: const EdgeInsets.all(16),
         children: <Widget>[
           Card(
-            child: ListTile(
-              leading: Icon(
-                Icons.bluetooth_connected_rounded,
-                color: ui.connectionStatus == DisplayConnectionStatus.connected
-                    ? AppColors.callHighlight
-                    : AppColors.recallPulse,
-              ),
-              title: Text(
-                ui.connectedDeviceName ?? '연결된 순번관리하기 없음',
-                style: AppTypography.headerTitle,
-              ),
-              subtitle: Text(
-                '상태: ${ui.connectionStatus.name}${ui.lastError != null ? ' · ${ui.lastError}' : ''}',
-              ),
-              trailing: ui.connectedDeviceId != null
-                  ? TextButton(
-                      onPressed: () => ref
-                          .read(displayBoardViewModelProvider.notifier)
-                          .disconnect(),
-                      child: const Text('연결 해제'),
-                    )
-                  : null,
+            child: Column(
+              children: <Widget>[
+                ListTile(
+                  leading: Icon(
+                    Icons.bluetooth_connected_rounded,
+                    color: isConnected
+                        ? AppColors.callHighlight
+                        : AppColors.recallPulse,
+                  ),
+                  title: Text(
+                    ui.connectedDeviceName ?? '연결된 순번관리하기 없음',
+                    style: AppTypography.headerTitle,
+                  ),
+                  subtitle: Text(
+                    '단말: ${ui.displayName} (${ui.clientId ?? '-'})\n상태: ${ui.connectionStatus.name}${ui.lastError != null ? ' · ${ui.lastError}' : ''}',
+                  ),
+                  trailing: ui.connectedDeviceId != null
+                      ? TextButton(
+                          onPressed: () => ref
+                              .read(displayBoardViewModelProvider.notifier)
+                              .disconnect(),
+                          child: const Text('연결 해제'),
+                        )
+                      : null,
+                ),
+                if (isConnected)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: OutlinedButton.icon(
+                        onPressed: () => ref
+                            .read(displayBoardViewModelProvider.notifier)
+                            .requestSync(),
+                        icon: const Icon(Icons.sync_rounded, size: 18),
+                        label: const Text('최신 순번 동기화'),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
           const SizedBox(height: 12),

@@ -1,5 +1,6 @@
 package com.grepiu.sunbeondisplay
 
+import android.media.RingtoneManager
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -8,6 +9,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     companion object {
         private const val SCREEN_KEEP_ON_CHANNEL = "com.grepiu.sunbeondisplay/screen_keep_on"
+        private const val SOUND_CHANNEL = "com.grepiu.sunbeondisplay/sound"
     }
 
     private var keepScreenOn: Boolean = true
@@ -34,6 +36,26 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SOUND_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "playCallChime" -> {
+                        playNotificationChime()
+                        result.success(true)
+                    }
+
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun playNotificationChime() {
+        try {
+            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            RingtoneManager.getRingtone(applicationContext, uri)?.play()
+        } catch (_: Throwable) {
+        }
     }
 
     override fun onResume() {

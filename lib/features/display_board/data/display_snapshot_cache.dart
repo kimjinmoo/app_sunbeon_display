@@ -1,19 +1,33 @@
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
 
 import '../domain/queue_display_snapshot.dart';
 
-/// Persists the last received [QueueDisplaySnapshot] and paired Manager device
-/// so the display board recovers cleanly across restarts or brief disconnects.
+/// Persists the last received [QueueDisplaySnapshot], stable client identity,
+/// and paired Manager device so 1:N displays recover cleanly across restarts.
 class DisplaySnapshotCache {
+  static const Uuid _uuid = Uuid();
   static const String _snapshotKey = 'sunbeon_display_last_snapshot';
   static const String _deviceIdKey = 'sunbeon_display_manager_id';
   static const String _deviceNameKey = 'sunbeon_display_manager_name';
+  static const String _clientIdKey = 'sunbeon_display_client_id';
+  static const String _displayNameKey = 'sunbeon_display_client_name';
   static const String _counterFilterKey = 'sunbeon_display_counter_filter';
   static const String _storeTitleKey = 'sunbeon_display_store_title';
   static const String _announcementKey = 'sunbeon_display_announcement';
   static const String _darkModeKey = 'sunbeon_display_dark_mode';
+  static const String _soundEnabledKey = 'sunbeon_display_sound_enabled';
+
+  Future<String> getOrCreateClientId() async {
+    final prefs = await SharedPreferences.getInstance();
+    final existing = prefs.getString(_clientIdKey);
+    if (existing != null && existing.isNotEmpty) return existing;
+    final generated = 'display_${_uuid.v4().substring(0, 8)}';
+    await prefs.setString(_clientIdKey, generated);
+    return generated;
+  }
 
   Future<void> saveSnapshot(QueueDisplaySnapshot snapshot) async {
     final prefs = await SharedPreferences.getInstance();
@@ -59,13 +73,18 @@ class DisplaySnapshotCache {
   Future<void> saveSettings({
     String? storeTitle,
     String? announcement,
+    String? displayName,
     String? counterFilterId,
     bool? isDarkMode,
+    bool? soundEnabled,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     if (storeTitle != null) await prefs.setString(_storeTitleKey, storeTitle);
     if (announcement != null) {
       await prefs.setString(_announcementKey, announcement);
+    }
+    if (displayName != null) {
+      await prefs.setString(_displayNameKey, displayName);
     }
     if (counterFilterId != null) {
       if (counterFilterId.isEmpty) {
@@ -75,14 +94,19 @@ class DisplaySnapshotCache {
       }
     }
     if (isDarkMode != null) await prefs.setBool(_darkModeKey, isDarkMode);
+    if (soundEnabled != null) {
+      await prefs.setBool(_soundEnabledKey, soundEnabled);
+    }
   }
 
   Future<
     ({
       String? storeTitle,
       String? announcement,
+      String? displayName,
       String? counterFilterId,
       bool isDarkMode,
+      bool soundEnabled,
     })
   >
   loadSettings() async {
@@ -90,8 +114,10 @@ class DisplaySnapshotCache {
     return (
       storeTitle: prefs.getString(_storeTitleKey),
       announcement: prefs.getString(_announcementKey),
+      displayName: prefs.getString(_displayNameKey),
       counterFilterId: prefs.getString(_counterFilterKey),
       isDarkMode: prefs.getBool(_darkModeKey) ?? true,
+      soundEnabled: prefs.getBool(_soundEnabledKey) ?? true,
     );
   }
 }

@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/ble/ble_central_gateway.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/sound/display_chime_service.dart';
 import '../data/display_snapshot_cache.dart';
 import '../domain/queue_display_snapshot.dart';
 
@@ -14,19 +15,28 @@ part 'display_board_view_model.g.dart';
 
 @freezed
 abstract class DisplayBoardUiState with _$DisplayBoardUiState {
+  const DisplayBoardUiState._();
+
   const factory DisplayBoardUiState({
     required QueueDisplaySnapshot snapshot,
     @Default(DisplayConnectionStatus.idle)
     DisplayConnectionStatus connectionStatus,
+    String? clientId,
+    @Default('전광판') String displayName,
     String? connectedDeviceName,
     String? connectedDeviceId,
     String? counterFilterId,
     @Default(AppConstants.appName) String storeTitle,
     @Default(AppConstants.defaultAnnouncement) String announcement,
     @Default(true) bool isDarkMode,
+    @Default(true) bool soundEnabled,
     @Default(false) bool callHighlightActive,
     String? lastError,
   }) = _DisplayBoardUiState;
+
+  /// Returns the snapshot projected for [counterFilterId] (or all counters).
+  QueueDisplaySnapshot get effectiveSnapshot =>
+      snapshot.projectForCounter(counterFilterId);
 }
 
 @Riverpod(keepAlive: true)
@@ -84,16 +94,20 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
 
   Future<void> _restorePersistedState() async {
     final cache = ref.read(displaySnapshotCacheProvider);
+    final clientId = await cache.getOrCreateClientId();
     final savedSnapshot = await cache.loadSnapshot();
     final savedSettings = await cache.loadSettings();
     final savedDevice = await cache.loadManagerDevice();
 
     state = state.copyWith(
+      clientId: clientId,
       snapshot: savedSnapshot ?? state.snapshot,
       storeTitle: savedSettings.storeTitle ?? state.storeTitle,
       announcement: savedSettings.announcement ?? state.announcement,
+      displayName: savedSettings.displayName ?? state.displayName,
       counterFilterId: savedSettings.counterFilterId,
       isDarkMode: savedSettings.isDarkMode,
+      soundEnabled: savedSettings.soundEnabled,
       connectedDeviceId: savedDevice?.id,
       connectedDeviceName: savedDevice?.name,
     );
@@ -104,6 +118,8 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
         await gateway.connect(
           deviceId: savedDevice.id,
           deviceName: savedDevice.name,
+          clientId: clientId,
+          displayName: state.displayName,
           counterFilterId: savedSettings.counterFilterId,
         );
       }
@@ -111,7 +127,15 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
   }
 
   void _onSnapshotReceived(QueueDisplaySnapshot snapshot) {
+    final filterId = state.counterFilterId;
+    final matchesFilter =
+        filterId == null ||
+        filterId.isEmpty ||
+        snapshot.currentCounterId == null ||
+        snapshot.currentCounterId == filterId;
+
     final isNewCallEvent =
+        matchesFilter &&
         snapshot.callEventId != null &&
         snapshot.callEventId != _lastCallEventId;
     if (snapshot.callEventId != null) {
@@ -125,6 +149,9 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
     );
 
     if (isNewCallEvent) {
+      if (state.soundEnabled) {
+        unawaited(DisplayChimeService.playCallChime());
+      }
       _highlightTimer?.cancel();
       _highlightTimer = Timer(const Duration(seconds: 3), () {
         state = state.copyWith(callHighlightActive: false);
@@ -139,8 +166,10 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
     required String deviceName,
   }) async {
     final cache = ref.read(displaySnapshotCacheProvider);
+    final clientId = state.clientId ?? await cache.getOrCreateClientId();
     await cache.saveManagerDevice(id: deviceId, name: deviceName);
     state = state.copyWith(
+      clientId: clientId,
       connectedDeviceId: deviceId,
       connectedDeviceName: deviceName,
       lastError: null,
@@ -150,8 +179,14 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
         .connect(
           deviceId: deviceId,
           deviceName: deviceName,
+          clientId: clientId,
+          displayName: state.displayName,
           counterFilterId: state.counterFilterId,
         );
+  }
+
+  Future<void> requestSync() async {
+    await ref.read(displayTransportGatewayProvider).requestStatus();
   }
 
   Future<void> disconnect() async {
@@ -167,27 +202,56 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
   Future<void> updateSettings({
     String? storeTitle,
     String? announcement,
+    String? displayName,
     String? counterFilterId,
+    bool clearCounterFilter = false,
     bool? isDarkMode,
+    bool? soundEnabled,
   }) async {
+    final nextFilter = clearCounterFilter
+        ? null
+        : (counterFilterId ?? state.counterFilterId);
+    final nextDisplayName = (displayName != null && displayName.isNotEmpty)
+        ? displayName
+        : state.displayName;
+
     await ref
         .read(displaySnapshotCacheProvider)
         .saveSettings(
           storeTitle: storeTitle,
           announcement: announcement,
-          counterFilterId: counterFilterId,
+          displayName: nextDisplayName,
+          counterFilterId: clearCounterFilter ? '' : counterFilterId,
           isDarkMode: isDarkMode,
+          soundEnabled: soundEnabled,
         );
+
     state = state.copyWith(
       storeTitle: storeTitle ?? state.storeTitle,
       announcement: announcement ?? state.announcement,
-      counterFilterId: counterFilterId ?? state.counterFilterId,
+      displayName: nextDisplayName,
+      counterFilterId: nextFilter,
       isDarkMode: isDarkMode ?? state.isDarkMode,
+      soundEnabled: soundEnabled ?? state.soundEnabled,
     );
+
+    if (displayName != null || counterFilterId != null || clearCounterFilter) {
+      await ref
+          .read(displayTransportGatewayProvider)
+          .updateSubscription(
+            displayName: nextDisplayName,
+            counterFilterId: nextFilter,
+          );
+    }
   }
 
   /// Simulates a call snapshot locally for offline testing/demo.
-  void simulateDemoCall(int ticketNumber, {bool isRecall = false}) {
+  void simulateDemoCall(
+    int ticketNumber, {
+    bool isRecall = false,
+    String counterId = 'counter-1',
+    String counterName = '1번 창구',
+  }) {
     final formatted = ticketNumber.toString().padLeft(3, '0');
     final next1 = (ticketNumber + 1).toString().padLeft(3, '0');
     final next2 = (ticketNumber + 2).toString().padLeft(3, '0');
@@ -197,7 +261,8 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
         sequenceDate: now.toIso8601String().substring(0, 10),
         currentCalledNumber: ticketNumber,
         currentFormattedNumber: formatted,
-        currentCounterName: '1번 창구',
+        currentCounterId: counterId,
+        currentCounterName: counterName,
         lastIssuedNumber: ticketNumber + 2,
         lastIssuedFormattedNumber: next2,
         nextIssueNumber: ticketNumber + 3,
@@ -210,12 +275,26 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
           RecentCallItem(
             ticketNumber: ticketNumber,
             formattedNumber: formatted,
-            counterName: '1번 창구',
+            counterId: counterId,
+            counterName: counterName,
             calledAt: now,
           ),
           ...state.snapshot.recentCalls.take(4),
         ],
         nextWaiting: <String>[next1, next2],
+        counters: const <CounterInfo>[
+          CounterInfo(id: 'counter-1', name: '1번 창구'),
+          CounterInfo(id: 'counter-2', name: '2번 창구'),
+        ],
+        counterCalls: <CounterCallSummary>[
+          CounterCallSummary(
+            counterId: counterId,
+            counterName: counterName,
+            currentTicketNumber: ticketNumber,
+            currentFormattedNumber: formatted,
+            calledAt: now,
+          ),
+        ],
         updatedAt: now,
       ),
     );
