@@ -319,7 +319,15 @@ class _ConnectionStatusPill extends StatelessWidget {
             children: <Widget>[
               Icon(Icons.bluetooth_rounded, size: 15, color: color),
               const SizedBox(width: 4),
-              Text(label, style: AppTypography.caption.copyWith(color: color)),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 110),
+                child: Text(
+                  label,
+                  style: AppTypography.caption.copyWith(color: color),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           ),
         ),
@@ -391,13 +399,15 @@ class _HeroCallCard extends StatelessWidget {
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final gridMaxHeight = (constraints.maxHeight * 0.28).clamp(
-              64.0,
+            final isCompact = constraints.maxHeight < 260;
+            final pad = isCompact ? 12.0 : 20.0;
+            final gridMaxHeight = (constraints.maxHeight * 0.24).clamp(
+              44.0,
               180.0,
             );
 
             return Padding(
-              padding: const EdgeInsets.all(20),
+              padding: EdgeInsets.all(pad),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
@@ -405,11 +415,12 @@ class _HeroCallCard extends StatelessWidget {
                     alignment: WrapAlignment.center,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     spacing: 8,
-                    runSpacing: 6,
+                    runSpacing: 4,
                     children: <Widget>[
                       Text(
                         '현재 호출 번호',
                         style: AppTypography.headerTitle.copyWith(
+                          fontSize: isCompact ? 14 : null,
                           color: secondaryText,
                         ),
                       ),
@@ -417,7 +428,7 @@ class _HeroCallCard extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,
-                            vertical: 4,
+                            vertical: 3,
                           ),
                           decoration: BoxDecoration(
                             color: AppColors.callHighlight.withValues(
@@ -438,7 +449,7 @@ class _HeroCallCard extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,
-                            vertical: 4,
+                            vertical: 3,
                           ),
                           decoration: BoxDecoration(
                             color: AppColors.recallPulse,
@@ -453,7 +464,7 @@ class _HeroCallCard extends StatelessWidget {
                         ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: isCompact ? 4 : 8),
                   Expanded(
                     child: SizedBox.expand(
                       child: FittedBox(
@@ -474,7 +485,7 @@ class _HeroCallCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: isCompact ? 4 : 8),
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
@@ -490,6 +501,7 @@ class _HeroCallCard extends StatelessWidget {
                                 ? '입장해 주세요'
                                 : '${snapshot.currentCounterName}로 오세요'),
                       style: AppTypography.heroCounterGuide.copyWith(
+                        fontSize: isCompact ? 20 : null,
                         color: primaryText,
                       ),
                       textAlign: TextAlign.center,
@@ -497,9 +509,9 @@ class _HeroCallCard extends StatelessWidget {
                   ),
                   if (showAllCountersGrid &&
                       counterEntries.isNotEmpty) ...<Widget>[
-                    const SizedBox(height: 14),
+                    SizedBox(height: isCompact ? 6 : 14),
                     Divider(height: 1, color: tileBorder),
-                    const SizedBox(height: 12),
+                    SizedBox(height: isCompact ? 6 : 12),
                     ConstrainedBox(
                       constraints: BoxConstraints(maxHeight: gridMaxHeight),
                       child: SingleChildScrollView(
@@ -606,11 +618,18 @@ class _SideStatusPanel extends StatelessWidget {
     return RepaintBoundary(
       child: Card(
         color: cardColor,
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isCompact = constraints.maxHeight < 270;
+            final pad = isCompact ? 12.0 : 20.0;
+            final gap = isCompact ? 8.0 : 14.0;
+
+            final nextWaiter = snapshot.nextWaiting.firstOrNull;
+            final remainingWaiters = snapshot.nextWaiting.length > 1
+                ? snapshot.nextWaiting.sublist(1)
+                : const <String>[];
+
+            final headerSection = <Widget>[
               Wrap(
                 spacing: 12,
                 runSpacing: 4,
@@ -622,6 +641,7 @@ class _SideStatusPanel extends StatelessWidget {
                     child: Text(
                       '현재 ${snapshot.lastIssuedFormattedNumber}번까지 발권',
                       style: AppTypography.statusMetric.copyWith(
+                        fontSize: isCompact ? 20 : null,
                         color: AppColors.brandAccent,
                       ),
                     ),
@@ -629,15 +649,16 @@ class _SideStatusPanel extends StatelessWidget {
                   Text(
                     '대기 ${snapshot.waitingCount}팀',
                     style: AppTypography.statusMetric.copyWith(
+                      fontSize: isCompact ? 20 : null,
                       color: primaryText,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              SizedBox(height: gap),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(14),
+                padding: EdgeInsets.all(isCompact ? 10 : 14),
                 decoration: BoxDecoration(
                   color: chipBg,
                   borderRadius: BorderRadius.circular(16),
@@ -652,12 +673,17 @@ class _SideStatusPanel extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: <Widget>[
-                        Text(
-                          '다음 대기자',
-                          style: AppTypography.headerTitle.copyWith(
-                            color: AppColors.brandAccent,
+                        Flexible(
+                          child: Text(
+                            '다음 대기자',
+                            style: AppTypography.headerTitle.copyWith(
+                              color: AppColors.brandAccent,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
+                        const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,
@@ -679,8 +705,8 @@ class _SideStatusPanel extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
-                    if (snapshot.nextWaiting.isEmpty)
+                    SizedBox(height: isCompact ? 4 : 8),
+                    if (nextWaiter == null)
                       Text(
                         '대기 중인 순번이 없습니다.',
                         style: AppTypography.caption.copyWith(
@@ -688,102 +714,123 @@ class _SideStatusPanel extends StatelessWidget {
                         ),
                       )
                     else
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: <Widget>[
-                          Text(
-                            '${snapshot.nextWaiting.first}번',
-                            style: AppTypography.recentCallNumber.copyWith(
-                              color: primaryText,
-                            ),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          '$nextWaiter번',
+                          style: AppTypography.recentCallNumber.copyWith(
+                            fontSize: isCompact ? 30 : 44,
+                            color: primaryText,
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: snapshot.nextWaiting
-                                  .skip(1)
-                                  .map(
-                                    (numStr) => Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: cardColor,
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      child: Text(
-                                        numStr,
-                                        style: AppTypography.nextWaitingChip
-                                            .copyWith(
-                                              fontSize: 16,
-                                              color: secondaryText,
-                                            ),
-                                      ),
-                                    ),
-                                  )
-                                  .toList(),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
+              SizedBox(height: gap),
               Text(
-                '최근 호출 번호',
+                '대기자 목록',
                 style: AppTypography.headerTitle.copyWith(color: secondaryText),
               ),
               const SizedBox(height: 8),
-              Expanded(
-                child: snapshot.recentCalls.isEmpty
-                    ? Center(
+            ];
+
+            Widget buildWaiterRow(String numberStr, int orderIndex) {
+              return Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: chipBg,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: <Widget>[
+                    Text(
+                      '$numberStr번',
+                      style: AppTypography.recentCallNumber.copyWith(
+                        fontSize: isCompact ? 24 : 32,
+                        color: primaryText,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        '대기 $orderIndex번째',
+                        style: AppTypography.headerTitle.copyWith(
+                          color: secondaryText,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            final emptyWaitersMessage = nextWaiter == null
+                ? '대기 중인 순번이 없습니다.'
+                : '다음 대기자 외 추가 대기자가 없습니다.';
+
+            if (isCompact) {
+              return SingleChildScrollView(
+                padding: EdgeInsets.all(pad),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    ...headerSection,
+                    if (remainingWaiters.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Text(
-                          '최근 호출 내역이 없습니다.',
+                          emptyWaitersMessage,
                           style: AppTypography.caption.copyWith(
                             color: secondaryText,
                           ),
                         ),
                       )
-                    : ListView.separated(
-                        itemCount: snapshot.recentCalls.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 6),
-                        itemBuilder: (ctx, i) {
-                          final item = snapshot.recentCalls[i];
-                          return Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
+                    else
+                      for (var i = 0; i < remainingWaiters.length; i++) ...[
+                        if (i > 0) const SizedBox(height: 6),
+                        buildWaiterRow(remainingWaiters[i], i + 2),
+                      ],
+                  ],
+                ),
+              );
+            }
+
+            return Padding(
+              padding: EdgeInsets.all(pad),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  ...headerSection,
+                  Expanded(
+                    child: remainingWaiters.isEmpty
+                        ? Center(
+                            child: Text(
+                              emptyWaitersMessage,
+                              style: AppTypography.caption.copyWith(
+                                color: secondaryText,
+                              ),
                             ),
-                            decoration: BoxDecoration(
-                              color: chipBg,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: <Widget>[
-                                Text(
-                                  item.formattedNumber,
-                                  style: AppTypography.recentCallNumber
-                                      .copyWith(color: primaryText),
-                                ),
-                                Text(
-                                  item.counterName,
-                                  style: AppTypography.headerTitle.copyWith(
-                                    color: secondaryText,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
+                          )
+                        : ListView.separated(
+                            itemCount: remainingWaiters.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 6),
+                            itemBuilder: (ctx, i) =>
+                                buildWaiterRow(remainingWaiters[i], i + 2),
+                          ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );

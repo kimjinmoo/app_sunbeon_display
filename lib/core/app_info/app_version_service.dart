@@ -13,6 +13,24 @@ abstract final class AppVersionService {
     'com.grepiu.sunbeondisplay/app_info',
   );
 
+  /// Normalizes any version string (e.g. `v1.0.0+1`, `1.0`) into `MAJOR.MINOR.PATCH` (`1.0.0`).
+  static String normalizeVersion(String raw) {
+    final cleaned = raw
+        .trim()
+        .replaceFirst(RegExp(r'^[vV]'), '')
+        .split('+')
+        .first;
+    final parts = cleaned
+        .split('.')
+        .where((p) => p.trim().isNotEmpty)
+        .map((p) => int.tryParse(p.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0)
+        .toList();
+    final major = parts.isNotEmpty ? parts[0] : 1;
+    final minor = parts.length > 1 ? parts[1] : 0;
+    final patch = parts.length > 2 ? parts[2] : 0;
+    return '$major.$minor.$patch';
+  }
+
   static Future<String> getCurrentVersion() async {
     if (kIsWeb || !Platform.isAndroid) {
       return AppConstants.fallbackAppVersion;
@@ -20,7 +38,7 @@ abstract final class AppVersionService {
     try {
       final version = await _channel.invokeMethod<String>('getAppVersion');
       if (version != null && version.trim().isNotEmpty) {
-        return version.trim();
+        return normalizeVersion(version);
       }
     } catch (e) {
       debugPrint('AppVersionService.getCurrentVersion failed: $e');
@@ -47,7 +65,7 @@ abstract final class AppVersionService {
         if (json is Map<String, dynamic> && json['code'] == '200') {
           final message = json['message']?.toString().trim();
           if (message != null && message.isNotEmpty) {
-            return message;
+            return normalizeVersion(message);
           }
         }
       }
@@ -73,43 +91,23 @@ abstract final class AppVersionService {
     }
   }
 
-  /// Semantic version comparator (1.0.0 structure).
+  /// Strict 3-part semantic version comparator (`MAJOR.MINOR.PATCH`, e.g. `1.0.0`).
   static int compareVersions(String v1, String v2) {
     List<int> parseVersionParts(String versionStr) {
-      final clean = versionStr.trim().split('+').first;
-      return clean
-          .split('.')
-          .map(
-            (part) => int.tryParse(part.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0,
-          )
-          .toList();
+      return normalizeVersion(
+        versionStr,
+      ).split('.').map((part) => int.tryParse(part) ?? 0).toList();
     }
 
     final parts1 = parseVersionParts(v1);
     final parts2 = parseVersionParts(v2);
-    final maxLength = parts1.length > parts2.length
-        ? parts1.length
-        : parts2.length;
 
-    for (var i = 0; i < maxLength; i++) {
+    for (var i = 0; i < 3; i++) {
       final num1 = i < parts1.length ? parts1[i] : 0;
       final num2 = i < parts2.length ? parts2[i] : 0;
       if (num1 > num2) return 1;
       if (num1 < num2) return -1;
     }
-
-    int parseBuildNumber(String versionStr) {
-      final parts = versionStr.trim().split('+');
-      if (parts.length > 1) {
-        return int.tryParse(parts[1].replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-      }
-      return 0;
-    }
-
-    final build1 = parseBuildNumber(v1);
-    final build2 = parseBuildNumber(v2);
-    if (build1 > build2) return 1;
-    if (build1 < build2) return -1;
     return 0;
   }
 

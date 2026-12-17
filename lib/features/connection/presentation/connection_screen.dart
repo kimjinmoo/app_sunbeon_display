@@ -285,29 +285,28 @@ class _EditDisplayNameDialogState extends State<_EditDisplayNameDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: const Text('내 디바이스 이름 변경'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            const Text(
-              '순번관리하기에 표시되는 전광판 단말 이름입니다. 변경 즉시 연결된 순번관리하기에 실시간 반영됩니다.',
-              style: AppTypography.caption,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Text(
+            '순번관리하기에 표시되는 전광판 단말 이름입니다. 변경 즉시 연결된 순번관리하기에 실시간 반영됩니다.',
+            style: AppTypography.caption,
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _submit(),
+            decoration: const InputDecoration(
+              labelText: '디바이스 이름 (예: 로비 TV, 2번 창구 전광판)',
+              border: OutlineInputBorder(),
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _controller,
-              autofocus: true,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _submit(),
-              decoration: const InputDecoration(
-                labelText: '디바이스 이름 (예: 로비 TV, 2번 창구 전광판)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
       actions: <Widget>[
         TextButton(

@@ -12,27 +12,27 @@
 
 ## 2. 컬러 시스템 (Color Palette)
 
-어두운 대기실·TV 모니터용 **Dark Mode(기본 권장)**와 밝은 창구용 **Light Mode**를 모두 지원합니다.
+밝고 깔끔한 대기실·창구용 **Light Mode(밝은 톤 기본)**와 어두운 환경·TV 모니터용 **Dark Mode(설정 전환 지원)**를 모두 지원합니다.
 
 ### 2.1 Surface & Neutral Tokens
-| 토큰명 | Dark Mode (전광판 기본) | Light Mode | 용도 |
+| 토큰명 | Light Mode (전광판 기본) | Dark Mode (선택 전환) | 용도 |
 | :--- | :--- | :--- | :--- |
-| `bgCanvas` | `#090D16` | `#F4F6F9` | 전광판 전체 배경 |
-| `bgSurface` | `#111827` | `#FFFFFF` | 현재 호출 히어로 카드, 최근 호출 패널 |
-| `bgElevated` | `#1E293B` | `#F8FAFC` | 최근 호출 개별 행, 다음 대기 순번 칩 |
-| `borderSubtle` | `#293548` | `#E2E8F0` | 패널 외곽선 및 구분선 |
-| `textPrimary` | `#F8FAFC` | `#0F172A` | 초대형 호출 번호, 창구 안내 문구 |
-| `textSecondary` | `#94A3B8` | `#475569` | 최근 호출 시간, 발권 현황 보조 라벨 |
-| `textMuted` | `#64748B` | `#94A3B8` | 빈 슬롯 안내, 비활성 배지 |
+| `bgCanvas` | `#F4F6F9` | `#090D16` | 전광판 전체 배경 |
+| `bgSurface` | `#FFFFFF` | `#111827` | 현재 호출 히어로 카드, 최근 호출 패널 |
+| `bgElevated` | `#F8FAFC` | `#1E293B` | 최근 호출 개별 행, 다음 대기 순번 칩 |
+| `borderSubtle` | `#E2E8F0` | `#293548` | 패널 외곽선 및 구분선 |
+| `textPrimary` | `#0F172A` | `#F8FAFC` | 초대형 호출 번호, 창구 안내 문구 |
+| `textSecondary` | `#475569` | `#94A3B8` | 최근 호출 시간, 발권 현황 보조 라벨 |
+| `textMuted` | `#94A3B8` | `#64748B` | 빈 슬롯 안내, 비활성 배지 |
 
 ### 2.2 Brand & Call Signal Tokens
 | 토큰명 | HEX | 용도 |
 | :--- | :--- | :--- |
 | `brandPrimary` | `#4F46E5` (Electric Indigo) | 상단/설정 주요 액션, 연결 포인트 |
-| `brandAccent` | `#06B6D4` (Cyan) | 현재 발권 마지막 번호(`042번까지 발권`), 대기 현황 강조 |
-| `callHighlight` | `#10B981` (Emerald) | 현재 호출 번호, 호출 시 포커스 글로우 및 창구 배지 |
-| `recallPulse` | `#F59E0B` (Amber) | 재호출(`isRecall: true`) 시 "다시 안내합니다" 강조 |
-| `connectionLost` | `#EF4444` (Crimson) | 관리자 허브 연결 끊김 재시도 경고 점 |
+| `brandAccent` | `#0891B2` (Deep Cyan) | 현재 발권 마지막 번호(`042번까지 발권`), 대기 현황 강조 |
+| `callHighlight` | `#059669` (Deep Emerald) | 현재 호출 번호, 호출 시 포커스 글로우 및 창구 배지 |
+| `recallPulse` | `#D97706` (Deep Amber) | 재호출(`isRecall: true`) 시 "다시 안내합니다" 강조 |
+| `connectionLost` | `#DC2626` (Crimson) | 관리자 허브 연결 끊김 재시도 경고 점 |
 
 ---
 
@@ -132,7 +132,7 @@
 ## 7. 스플래시 & 최초 실행 권한 온보딩 스펙
 
 ### 7.1 스플래시 화면 (`/splash`)
-- **배경 및 네이티브 런치 조화**: Android `launch_background.xml`을 `#090D16`(`bgCanvasDark`)로 통일하고, Flutter 스플래시는 `callHighlight`(14% alpha) → `bgCanvasDark` 방사형 글로우 위에 와이드 전광판 모티프를 배치합니다.
+- **배경 및 네이티브 런치 조화**: Android `launch_background.xml`을 `#F4F6F9`(`bgCanvasLight`)로 통일하고, Flutter 스플래시는 `brandPrimarySoftLight` → `bgCanvasLight` 밝은 방사형 글로우 위에 와이드 전광판 모티프를 배치합니다.
 - **애니메이션 시퀀스 (`1650ms`)**:
   - 와이드 전광판 카드(`210dp`, 라운딩 24) 시그널 그린(`callHighlight`) 보더 펄스(`AppMotion.callPulse`) + `RepaintBoundary` 격리.
   - 내부 `CALLING` 라이브 도트 + 롤링 번호 전환(`001 → 002 → 003`, `tabularFigures`) + `1번 창구` 미니 뱃지.

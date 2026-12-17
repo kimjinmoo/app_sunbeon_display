@@ -84,6 +84,9 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
   StreamSubscription<List<int>>? _notifySub;
   Timer? _reconnectTimer;
   Timer? _pingTimer;
+  Timer? _syncFallbackTimer;
+  DateTime? _lastChunkAt;
+  Future<void> _writeChain = Future<void>.value();
 
   String _clientId = 'display_default';
   String _displayName = AppConstants.appName;
@@ -285,11 +288,18 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
         deviceId: device.id,
       );
       final framer = BlePacketFramer();
+      _lastChunkAt = null;
       _notifySub = _ble
           .subscribeToCharacteristic(tx)
           .listen(
             (bytes) {
               if (gen != _connectionGen) return;
+              final now = DateTime.now();
+              if (_lastChunkAt != null &&
+                  now.difference(_lastChunkAt!) > const Duration(seconds: 2)) {
+                framer.clear();
+              }
+              _lastChunkAt = now;
               for (final frame in framer.feed(bytes)) {
                 _handleIncomingFrame(frame);
               }
@@ -301,6 +311,14 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
             },
           );
 
+      // Allow Android BLE stack to complete CCCD notification descriptor write
+      // before sending initial registration/status writes on RX.
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      if (gen != _connectionGen || !_shouldStayConnected) {
+        await _teardownConnection();
+        return;
+      }
+
       _reconnectAttempt = 0;
       _emitStatus(DisplayConnectionStatus.connected);
       await _sendCommand('client.register', <String, dynamic>{
@@ -310,6 +328,11 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
             ? _counterFilterId
             : null,
       });
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      if (gen != _connectionGen || !_shouldStayConnected) {
+        await _teardownConnection();
+        return;
+      }
       await requestStatus();
 
       if (gen != _connectionGen || !_shouldStayConnected) {
@@ -339,12 +362,15 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
       if (payload == null) return;
 
       if (type == 'queue.called' || type == 'queue.state_changed') {
+        _syncFallbackTimer?.cancel();
         final snapshot = QueueDisplaySnapshot.fromJson(payload);
         if (!_snapshotCtrl.isClosed) {
           _snapshotCtrl.add(snapshot);
         }
       } else if (type == 'queue.sequence_sync') {
-        if (payload['reason'] == 'reset') {
+        final reason = payload['reason']?.toString();
+        if (reason == 'reset') {
+          _syncFallbackTimer?.cancel();
           if (!_snapshotCtrl.isClosed) {
             final nextNo = (payload['nextIssueNumber'] as num?)?.toInt() ?? 1;
             final formattedNext =
@@ -371,20 +397,46 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
             );
           }
           unawaited(requestStatus());
+        } else {
+          // Manager broadcasts `queue.sequence_sync` right before
+          // `queue.state_changed` on ticket issuance/manual_set/cancel.
+          // If the multi-chunk `queue.state_changed` is dropped over BLE,
+          // pull the full authoritative snapshot automatically after 250ms.
+          _scheduleSyncFallback();
         }
       } else if (type == 'ack') {
         final data = payload['data'] as Map<String, dynamic>?;
         final snapJson = data?['snapshot'] as Map<String, dynamic>?;
         if (snapJson != null && !_snapshotCtrl.isClosed) {
+          _syncFallbackTimer?.cancel();
           _snapshotCtrl.add(QueueDisplaySnapshot.fromJson(snapJson));
         }
       }
     } catch (e) {
       debugPrint('Display frame parse error: $e');
+      _scheduleSyncFallback();
     }
   }
 
-  Future<void> _sendCommand(String type, Map<String, dynamic> payload) async {
+  void _scheduleSyncFallback() {
+    _syncFallbackTimer?.cancel();
+    _syncFallbackTimer = Timer(const Duration(milliseconds: 250), () {
+      if (_status == DisplayConnectionStatus.connected) {
+        unawaited(requestStatus());
+      }
+    });
+  }
+
+  Future<void> _sendCommand(String type, Map<String, dynamic> payload) {
+    final op = _writeChain.then((_) => _writeCommandNow(type, payload));
+    _writeChain = op.catchError((_) {});
+    return op;
+  }
+
+  Future<void> _writeCommandNow(
+    String type,
+    Map<String, dynamic> payload,
+  ) async {
     final deviceId = _targetDeviceId;
     if (deviceId == null || _status != DisplayConnectionStatus.connected) {
       return;
@@ -405,8 +457,11 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
     final bytes = Uint8List.fromList(utf8.encode(jsonEncode(envelope)));
     final chunks = BlePacketFramer.chunk(bytes, maxChunkSize: _writeChunkSize);
     try {
-      for (final chunk in chunks) {
-        await _ble.writeCharacteristicWithoutResponse(rx, value: chunk);
+      for (var i = 0; i < chunks.length; i++) {
+        await _ble.writeCharacteristicWithoutResponse(rx, value: chunks[i]);
+        if (i + 1 < chunks.length) {
+          await Future<void>.delayed(const Duration(milliseconds: 12));
+        }
       }
     } catch (e) {
       _emitError('BLE 송신 오류($type): $e');
@@ -440,6 +495,9 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
   Future<void> _teardownConnection() async {
     _pingTimer?.cancel();
     _pingTimer = null;
+    _syncFallbackTimer?.cancel();
+    _syncFallbackTimer = null;
+    _lastChunkAt = null;
     await _notifySub?.cancel();
     _notifySub = null;
     await _connSub?.cancel();

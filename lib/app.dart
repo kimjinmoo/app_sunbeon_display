@@ -48,7 +48,9 @@ class _SunbeonDisplayAppState extends ConsumerState<SunbeonDisplayApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      unawaited(ref.read(displayBoardViewModelProvider.notifier).onAppResumed());
+      unawaited(
+        ref.read(displayBoardViewModelProvider.notifier).onAppResumed(),
+      );
     }
   }
 

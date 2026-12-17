@@ -7,6 +7,7 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.view.WindowManager
+import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -16,6 +17,7 @@ class MainActivity : FlutterActivity() {
         private const val SCREEN_KEEP_ON_CHANNEL = "com.grepiu.sunbeondisplay/screen_keep_on"
         private const val SOUND_CHANNEL = "com.grepiu.sunbeondisplay/sound"
         private const val APP_INFO_CHANNEL = "com.grepiu.sunbeondisplay/app_info"
+        private const val BLE_KEEP_ALIVE_CHANNEL = "com.grepiu.sunbeondisplay/ble_keep_alive"
     }
 
     private var keepScreenOn: Boolean = true
@@ -97,6 +99,41 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                     }
+
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, BLE_KEEP_ALIVE_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "start" -> {
+                        if (!DisplayBleKeepAliveService.hasConnectedDevicePermission(this)) {
+                            result.success(false)
+                            return@setMethodCallHandler
+                        }
+                        val managerName = call.argument<String>("managerName") ?: "순번관리하기"
+                        val intent = Intent(this, DisplayBleKeepAliveService::class.java).apply {
+                            putExtra(DisplayBleKeepAliveService.EXTRA_MANAGER_NAME, managerName)
+                        }
+                        try {
+                            ContextCompat.startForegroundService(this, intent)
+                            result.success(true)
+                        } catch (_: Throwable) {
+                            result.success(false)
+                        }
+                    }
+
+                    "stop" -> {
+                        try {
+                            stopService(Intent(this, DisplayBleKeepAliveService::class.java))
+                            result.success(true)
+                        } catch (_: Throwable) {
+                            result.success(false)
+                        }
+                    }
+
+                    "isRunning" -> result.success(DisplayBleKeepAliveService.isRunning)
 
                     else -> result.notImplemented()
                 }

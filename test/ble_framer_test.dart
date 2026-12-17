@@ -194,4 +194,132 @@ void main() {
       expect(state.effectiveSnapshot.currentFormattedNumber, '013');
     },
   );
+
+  test(
+    'DisplayBoardViewModel clears recentCalls on reset and ignores pre-reset calls',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'sunbeon_display_sound_enabled': false,
+      });
+
+      final mockGateway = MockDisplayTransportGateway();
+      final container = ProviderContainer(
+        overrides: [
+          displayTransportGatewayProvider.overrideWithValue(mockGateway),
+        ],
+      );
+      addTearDown(() async {
+        container.dispose();
+        await mockGateway.dispose();
+      });
+
+      container.read(displayBoardViewModelProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      final beforeReset = DateTime.utc(2026, 12, 17, 10, 0);
+      final resetTime = DateTime.utc(2026, 12, 17, 10, 5);
+      final afterReset = DateTime.utc(2026, 12, 17, 10, 10);
+
+      // 1) Active call populates recentCalls
+      mockGateway.emitSnapshot(
+        QueueDisplaySnapshot(
+          sequenceDate: '2026-12-17',
+          currentCalledNumber: 5,
+          currentFormattedNumber: '005',
+          currentCounterId: 'counter-1',
+          currentCounterName: '1번 창구',
+          lastIssuedNumber: 5,
+          lastIssuedFormattedNumber: '005',
+          waitingCount: 0,
+          holdCount: 0,
+          callEventId: 'evt-5',
+          recentCalls: <RecentCallItem>[
+            RecentCallItem(
+              ticketNumber: 5,
+              formattedNumber: '005',
+              counterId: 'counter-1',
+              counterName: '1번 창구',
+              calledAt: beforeReset,
+            ),
+          ],
+          updatedAt: beforeReset,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        container.read(displayBoardViewModelProvider).snapshot.recentCalls,
+        hasLength(1),
+      );
+
+      // 2) Reset snapshot clears recentCalls even if stale items were included
+      mockGateway.emitSnapshot(
+        QueueDisplaySnapshot(
+          sequenceDate: '2026-12-17',
+          currentCalledNumber: 0,
+          currentFormattedNumber: '000',
+          currentCounterName: '',
+          lastIssuedNumber: 0,
+          lastIssuedFormattedNumber: '000',
+          waitingCount: 0,
+          holdCount: 0,
+          recentCalls: <RecentCallItem>[
+            RecentCallItem(
+              ticketNumber: 5,
+              formattedNumber: '005',
+              counterId: 'counter-1',
+              counterName: '1번 창구',
+              calledAt: beforeReset,
+            ),
+          ],
+          updatedAt: resetTime,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        container.read(displayBoardViewModelProvider).snapshot.recentCalls,
+        isEmpty,
+      );
+
+      // 3) Next call after reset filters out any pre-reset recentCalls
+      mockGateway.emitSnapshot(
+        QueueDisplaySnapshot(
+          sequenceDate: '2026-12-17',
+          currentCalledNumber: 1,
+          currentFormattedNumber: '001',
+          currentCounterId: 'counter-1',
+          currentCounterName: '1번 창구',
+          lastIssuedNumber: 1,
+          lastIssuedFormattedNumber: '001',
+          waitingCount: 0,
+          holdCount: 0,
+          callEventId: 'evt-new-1',
+          recentCalls: <RecentCallItem>[
+            RecentCallItem(
+              ticketNumber: 1,
+              formattedNumber: '001',
+              counterId: 'counter-1',
+              counterName: '1번 창구',
+              calledAt: afterReset,
+            ),
+            RecentCallItem(
+              ticketNumber: 5,
+              formattedNumber: '005',
+              counterId: 'counter-1',
+              counterName: '1번 창구',
+              calledAt: beforeReset,
+            ),
+          ],
+          updatedAt: afterReset,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      final recent = container
+          .read(displayBoardViewModelProvider)
+          .snapshot
+          .recentCalls;
+      expect(recent, hasLength(1));
+      expect(recent.first.formattedNumber, '001');
+    },
+  );
 }
