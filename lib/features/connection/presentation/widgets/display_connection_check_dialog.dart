@@ -75,7 +75,10 @@ class _DisplayConnectionCheckDialogState
       DisplayConnectionStatus.connected => ('접속 완료', AppColors.callHighlight),
       DisplayConnectionStatus.scanning ||
       DisplayConnectionStatus.connecting ||
-      DisplayConnectionStatus.reconnecting => ('연결 시도 중', AppColors.recallPulse),
+      DisplayConnectionStatus.reconnecting => (
+        '연결 시도 중',
+        AppColors.recallPulse,
+      ),
       DisplayConnectionStatus.disconnected => (
         '연결 끊김',
         AppColors.connectionLost,
@@ -110,10 +113,6 @@ class _DisplayConnectionCheckDialogState
         : AppColors.brandPrimary;
 
     final (statusLabel, statusColor) = _statusDisplay(ui.connectionStatus);
-    final selectedCounterCount = ui.selectedCounterIds.length;
-    final filterSummary = selectedCounterCount == 0
-        ? '전체 창구 표시'
-        : '선택 창구 $selectedCounterCount개 표시';
 
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
@@ -179,9 +178,7 @@ class _DisplayConnectionCheckDialogState
                     Icon(
                       Icons.hub_rounded,
                       size: 20,
-                      color: _isChecking
-                          ? AppColors.brandPrimary
-                          : statusColor,
+                      color: _isChecking ? AppColors.brandPrimary : statusColor,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -260,7 +257,7 @@ class _DisplayConnectionCheckDialogState
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        '${ui.displayName} · $filterSummary',
+                        '내 단말: ${ui.displayName}',
                         style: AppTypography.caption.copyWith(
                           color: secondaryText,
                           fontWeight: FontWeight.w600,

@@ -8,7 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../display_board/presentation/display_board_view_model.dart';
 
-/// BLE (GMP-1) connection & demo simulator screen for 순번표시하기.
+/// BLE (GMP-1) connection, device identity, and demo simulator screen.
 class ConnectionScreen extends ConsumerStatefulWidget {
   const ConnectionScreen({super.key});
 
@@ -20,6 +20,7 @@ class _ConnectionScreenState extends ConsumerState<ConnectionScreen> {
   StreamSubscription<List<DiscoveredManagerDevice>>? _scanSub;
   List<DiscoveredManagerDevice> _devices = const <DiscoveredManagerDevice>[];
   bool _scanning = false;
+  bool _syncing = false;
   int _demoCounter = 1;
 
   @override
@@ -58,17 +59,94 @@ class _ConnectionScreenState extends ConsumerState<ConnectionScreen> {
     );
   }
 
+  Future<void> _openRenameDialog(String currentName) async {
+    final nextName = await showDialog<String>(
+      context: context,
+      builder: (_) => _EditDisplayNameDialog(initialName: currentName),
+    );
+    if (nextName == null || nextName == currentName || !mounted) return;
+
+    final hasPaired =
+        ref.read(displayBoardViewModelProvider).connectedDeviceId != null;
+    final synced = await ref
+        .read(displayBoardViewModelProvider.notifier)
+        .updateDisplayName(nextName);
+    if (!mounted) return;
+
+    final message = hasPaired
+        ? (synced
+              ? '내 디바이스 이름을 "$nextName"(으)로 변경하고 순번관리하기에 실시간 반영했습니다.'
+              : '내 디바이스 이름을 "$nextName"(으)로 저장했습니다. 연결 복구 시 자동 반영됩니다.')
+        : '내 디바이스 이름을 "$nextName"(으)로 저장했습니다.';
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _handleManualSyncOrReconnect() async {
+    if (_syncing) return;
+    setState(() => _syncing = true);
+    try {
+      final ok = await ref
+          .read(displayBoardViewModelProvider.notifier)
+          .checkConnectionAndSync();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            ok
+                ? '순번관리하기와 최신 순번을 동기화했습니다.'
+                : '순번관리하기 연결을 확인하지 못했습니다. 백그라운드에서 자동 재연결을 계속 시도합니다.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _syncing = false);
+    }
+  }
+
+  String _statusLabel(DisplayConnectionStatus status) {
+    return switch (status) {
+      DisplayConnectionStatus.connected => '연결됨 · 실시간 자동 동기화 중',
+      DisplayConnectionStatus.scanning => '주변 순번관리하기 검색 중',
+      DisplayConnectionStatus.connecting => '순번관리하기 연결 중',
+      DisplayConnectionStatus.reconnecting => '자동 재연결 및 동기화 시도 중',
+      DisplayConnectionStatus.disconnected => '연결 끊김 · 자동 재연결 대기 중',
+      DisplayConnectionStatus.idle => '연결 대기 중',
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final ui = ref.watch(displayBoardViewModelProvider);
     final isConnected =
         ui.connectionStatus == DisplayConnectionStatus.connected;
+    final hasPaired = ui.connectedDeviceId != null;
 
     return Scaffold(
       appBar: AppBar(title: const Text('순번관리하기 연결 (BLE)')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: <Widget>[
+          Card(
+            child: ListTile(
+              leading: const Icon(
+                Icons.tv_rounded,
+                color: AppColors.brandPrimary,
+              ),
+              title: const Text('내 디바이스 이름', style: AppTypography.headerTitle),
+              subtitle: Text(
+                '${ui.displayName} (${ui.clientId ?? '-'})\n변경 즉시 연결된 순번관리하기에 실시간 반영됩니다.',
+              ),
+              isThreeLine: true,
+              trailing: FilledButton.tonalIcon(
+                onPressed: () => _openRenameDialog(ui.displayName),
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: const Text('이름 변경'),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           Card(
             child: Column(
               children: <Widget>[
@@ -84,9 +162,9 @@ class _ConnectionScreenState extends ConsumerState<ConnectionScreen> {
                     style: AppTypography.headerTitle,
                   ),
                   subtitle: Text(
-                    '단말: ${ui.displayName} (${ui.clientId ?? '-'})\n상태: ${ui.connectionStatus.name}${ui.lastError != null ? ' · ${ui.lastError}' : ''}',
+                    '상태: ${_statusLabel(ui.connectionStatus)}${ui.lastError != null ? '\n${ui.lastError}' : ''}',
                   ),
-                  trailing: ui.connectedDeviceId != null
+                  trailing: hasPaired
                       ? TextButton(
                           onPressed: () => ref
                               .read(displayBoardViewModelProvider.notifier)
@@ -95,17 +173,25 @@ class _ConnectionScreenState extends ConsumerState<ConnectionScreen> {
                         )
                       : null,
                 ),
-                if (isConnected)
+                if (hasPaired)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                     child: Align(
                       alignment: Alignment.centerRight,
                       child: OutlinedButton.icon(
-                        onPressed: () => ref
-                            .read(displayBoardViewModelProvider.notifier)
-                            .requestSync(),
-                        icon: const Icon(Icons.sync_rounded, size: 18),
-                        label: const Text('최신 순번 동기화'),
+                        onPressed: _syncing
+                            ? null
+                            : _handleManualSyncOrReconnect,
+                        icon: _syncing
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.sync_rounded, size: 18),
+                        label: Text(isConnected ? '최신 순번 동기화' : '지금 재연결 · 동기화'),
                       ),
                     ),
                   ),
@@ -161,6 +247,75 @@ class _ConnectionScreenState extends ConsumerState<ConnectionScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _EditDisplayNameDialog extends StatefulWidget {
+  const _EditDisplayNameDialog({required this.initialName});
+
+  final String initialName;
+
+  @override
+  State<_EditDisplayNameDialog> createState() => _EditDisplayNameDialogState();
+}
+
+class _EditDisplayNameDialogState extends State<_EditDisplayNameDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialName);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final trimmed = _controller.text.trim();
+    if (trimmed.isNotEmpty) {
+      Navigator.pop(context, trimmed);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('내 디바이스 이름 변경'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Text(
+              '순번관리하기에 표시되는 전광판 단말 이름입니다. 변경 즉시 연결된 순번관리하기에 실시간 반영됩니다.',
+              style: AppTypography.caption,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _submit(),
+              decoration: const InputDecoration(
+                labelText: '디바이스 이름 (예: 로비 TV, 2번 창구 전광판)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('취소'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('저장 및 동기화')),
+      ],
     );
   }
 }

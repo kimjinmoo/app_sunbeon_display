@@ -73,6 +73,7 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
   StreamSubscription<String>? _errorSub;
   Timer? _highlightTimer;
   String? _lastCallEventId;
+  DateTime? _lastResetAt;
   bool _hasUserInteraction = false;
   bool _wasConnected = false;
   Completer<void> _initCompleter = Completer<void>();
@@ -183,7 +184,46 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
     }
   }
 
-  void _onSnapshotReceived(QueueDisplaySnapshot snapshot) {
+  void _onSnapshotReceived(QueueDisplaySnapshot rawSnapshot) {
+    final isFreshReset =
+        rawSnapshot.currentCalledNumber == 0 &&
+        rawSnapshot.lastIssuedNumber == 0;
+    final isResetSnapshot =
+        rawSnapshot.currentCalledNumber == 0 &&
+        rawSnapshot.counterCalls.isEmpty;
+
+    QueueDisplaySnapshot snapshot = rawSnapshot;
+    if (isFreshReset) {
+      _lastResetAt = rawSnapshot.updatedAt;
+      _lastCallEventId = null;
+      _highlightTimer?.cancel();
+      snapshot = rawSnapshot.copyWith(
+        recentCalls: const <RecentCallItem>[],
+        counterCalls: const <CounterCallSummary>[],
+        nextWaiting: const <String>[],
+        waitingCount: 0,
+        holdCount: 0,
+        callEventId: null,
+        isRecall: false,
+      );
+    } else if (isResetSnapshot) {
+      _lastCallEventId = null;
+      _highlightTimer?.cancel();
+      snapshot = rawSnapshot.copyWith(
+        recentCalls: const <RecentCallItem>[],
+        callEventId: null,
+        isRecall: false,
+      );
+    } else if (_lastResetAt != null && rawSnapshot.recentCalls.isNotEmpty) {
+      final cutoff = _lastResetAt!;
+      final filteredRecent = rawSnapshot.recentCalls
+          .where((item) => !item.calledAt.isBefore(cutoff))
+          .toList();
+      if (filteredRecent.length != rawSnapshot.recentCalls.length) {
+        snapshot = rawSnapshot.copyWith(recentCalls: filteredRecent);
+      }
+    }
+
     final selectedIds = state.selectedCounterIds;
     final matchesFilter =
         selectedIds.isEmpty ||
@@ -192,6 +232,7 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
             selectedIds.contains(snapshot.currentCounterId));
 
     final isNewCallEvent =
+        !isResetSnapshot &&
         matchesFilter &&
         snapshot.callEventId != null &&
         snapshot.callEventId != _lastCallEventId;
@@ -202,7 +243,9 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
     state = state.copyWith(
       snapshot: snapshot,
       lastError: null,
-      callHighlightActive: isNewCallEvent ? true : state.callHighlightActive,
+      callHighlightActive: isResetSnapshot
+          ? false
+          : (isNewCallEvent ? true : state.callHighlightActive),
     );
 
     if (isNewCallEvent) {
@@ -245,6 +288,33 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
 
   Future<void> requestSync() async {
     await ref.read(displayTransportGatewayProvider).requestStatus();
+  }
+
+  /// Called when the app returns to foreground on any route to immediately
+  /// refresh status if connected, or trigger immediate reconnect if paired.
+  Future<void> onAppResumed() async {
+    await ensureInitialized();
+    if (!ref.mounted) return;
+    if (state.connectedDeviceId == null) return;
+    await checkConnectionAndSync();
+  }
+
+  /// Updates this display's name, persists it locally, and immediately syncs
+  /// with the saved `순번관리하기` hub (reconnecting first if needed).
+  Future<bool> updateDisplayName(String newName) async {
+    final trimmed = newName.trim();
+    if (trimmed.isEmpty) return false;
+
+    await updateSettings(displayName: trimmed);
+    if (!ref.mounted) return false;
+
+    if (state.connectedDeviceId == null) {
+      return true;
+    }
+    if (state.connectionStatus == DisplayConnectionStatus.connected) {
+      return true;
+    }
+    return checkConnectionAndSync();
   }
 
   /// Verifies connection to the saved Manager hub and requests latest queue

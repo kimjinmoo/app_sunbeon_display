@@ -3,12 +3,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/app_info/app_version_service.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/licenses/app_license_registry.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../display_board/presentation/display_board_view_model.dart';
 
-/// Display board settings screen for store title, display name, counter filter,
-/// chime sound, and theme.
+/// Display board settings screen for store title, display name, chime sound,
+/// and theme.
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -63,8 +64,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _initialized = true;
     }
 
-    final counters = ui.snapshot.counters;
-
     return Scaffold(
       appBar: AppBar(title: const Text('순번표시하기 설정')),
       body: ListView(
@@ -102,45 +101,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       .updateSettings(showCounterName: v),
                 ),
               ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  const Text('표시 창구 선택', style: AppTypography.headerTitle),
-                  const SizedBox(height: 6),
-                  const Text(
-                    '전체 창구를 동시에 표시하거나, 원하는 창구를 여러 개 선택해 동시에 표시할 수 있습니다.',
-                    style: AppTypography.caption,
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: <Widget>[
-                      FilterChip(
-                        label: const Text('전체 창구 (동시 표시)'),
-                        selected: ui.selectedCounterIds.isEmpty,
-                        onSelected: (_) => ref
-                            .read(displayBoardViewModelProvider.notifier)
-                            .updateSettings(clearCounterFilter: true),
-                      ),
-                      for (final c in counters)
-                        FilterChip(
-                          label: Text(c.name),
-                          selected: ui.selectedCounterIds.contains(c.id),
-                          onSelected: (_) => ref
-                              .read(displayBoardViewModelProvider.notifier)
-                              .toggleCounterSelection(c.id),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -209,9 +169,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ListTile(
                   leading: const Icon(Icons.description_outlined),
                   title: const Text('오픈소스 라이선스'),
-                  subtitle: const Text('앱에 사용된 오픈소스 소프트웨어 라이선스 고지'),
+                  subtitle: const Text(
+                    'Pretendard 폰트(SIL OFL 1.1) 및 사용된 오픈소스 라이선스 고지',
+                  ),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () {
+                    AppLicenseRegistry.register();
                     showLicensePage(
                       context: context,
                       applicationName: AppConstants.appName,

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,12 +24,14 @@ class SunbeonDisplayApp extends ConsumerStatefulWidget {
   ConsumerState<SunbeonDisplayApp> createState() => _SunbeonDisplayAppState();
 }
 
-class _SunbeonDisplayAppState extends ConsumerState<SunbeonDisplayApp> {
+class _SunbeonDisplayAppState extends ConsumerState<SunbeonDisplayApp>
+    with WidgetsBindingObserver {
   late final GoRouter _router;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _router = createAppRouter(
       initialLocation: widget.initialLocation,
       splashDuration: widget.splashDuration,
@@ -36,8 +40,16 @@ class _SunbeonDisplayAppState extends ConsumerState<SunbeonDisplayApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _router.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(ref.read(displayBoardViewModelProvider.notifier).onAppResumed());
+    }
   }
 
   @override

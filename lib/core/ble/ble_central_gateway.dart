@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart' as uuid_lib;
 import '../../features/display_board/domain/queue_display_snapshot.dart';
 import '../constants/app_constants.dart';
 import 'ble_packet_framer.dart';
+import 'display_ble_keep_alive_service.dart';
 
 enum DisplayConnectionStatus {
   idle,
@@ -183,6 +184,7 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
     _shouldStayConnected = true;
     _reconnectAttempt = 0;
     _reconnectTimer?.cancel();
+    unawaited(DisplayBleKeepAliveService.start(managerName: deviceName));
     await _establishConnection();
   }
 
@@ -317,9 +319,8 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
 
       _pingTimer?.cancel();
       _pingTimer = Timer.periodic(
-        const Duration(seconds: 25),
-        (_) =>
-            unawaited(_sendCommand('system.ping', const <String, dynamic>{})),
+        const Duration(seconds: 20),
+        (_) => unawaited(requestStatus()),
       );
     } catch (e) {
       if (gen != _connectionGen || !_shouldStayConnected) return;
@@ -341,6 +342,35 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
         final snapshot = QueueDisplaySnapshot.fromJson(payload);
         if (!_snapshotCtrl.isClosed) {
           _snapshotCtrl.add(snapshot);
+        }
+      } else if (type == 'queue.sequence_sync') {
+        if (payload['reason'] == 'reset') {
+          if (!_snapshotCtrl.isClosed) {
+            final nextNo = (payload['nextIssueNumber'] as num?)?.toInt() ?? 1;
+            final formattedNext =
+                payload['formattedNextNumber']?.toString() ??
+                nextNo.toString().padLeft(3, '0');
+            final now = DateTime.now().toUtc();
+            _snapshotCtrl.add(
+              QueueDisplaySnapshot(
+                sequenceDate: now.toIso8601String().substring(0, 10),
+                currentCalledNumber: 0,
+                currentFormattedNumber: '000',
+                currentCounterName: '',
+                lastIssuedNumber: 0,
+                lastIssuedFormattedNumber: '000',
+                nextIssueNumber: nextNo,
+                nextIssueFormattedNumber: formattedNext,
+                waitingCount: 0,
+                holdCount: 0,
+                recentCalls: const <RecentCallItem>[],
+                nextWaiting: const <String>[],
+                counterCalls: const <CounterCallSummary>[],
+                updatedAt: now,
+              ),
+            );
+          }
+          unawaited(requestStatus());
         }
       } else if (type == 'ack') {
         final data = payload['data'] as Map<String, dynamic>?;
@@ -423,6 +453,7 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
     _reconnectAttempt = 0;
     _reconnectTimer?.cancel();
     await _teardownConnection();
+    unawaited(DisplayBleKeepAliveService.stop());
     _emitStatus(DisplayConnectionStatus.idle);
   }
 

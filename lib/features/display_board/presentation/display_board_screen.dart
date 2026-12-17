@@ -12,6 +12,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/rolling_number_text.dart';
+import '../../connection/presentation/widgets/display_connection_check_dialog.dart';
 import '../domain/queue_display_snapshot.dart';
 import 'display_board_view_model.dart';
 
@@ -23,23 +24,109 @@ class DisplayBoardScreen extends ConsumerStatefulWidget {
   ConsumerState<DisplayBoardScreen> createState() => _DisplayBoardScreenState();
 }
 
-class _DisplayBoardScreenState extends ConsumerState<DisplayBoardScreen> {
+class _DisplayBoardScreenState extends ConsumerState<DisplayBoardScreen>
+    with WidgetsBindingObserver {
+  bool _isConnectionModalOpen = false;
+  bool _startupCheckDone = false;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(ScreenKeepOnService.setEnabled(true));
     unawaited(
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(showStartupUpdateDialogIfNeeded(context));
+      unawaited(_runStartupFlow());
     });
+  }
+
+  /// Runs version check first; only after it completes (and user dismisses
+  /// any update prompt) does the paired-device checkpoint modal run.
+  Future<void> _runStartupFlow() async {
+    if (!mounted) return;
+    await showStartupUpdateDialogIfNeeded(context);
+    if (!mounted) return;
+    await _maybeShowConnectionCheckModal(DisplayCheckTrigger.startup);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_maybeShowConnectionCheckModal(DisplayCheckTrigger.resume));
+    }
+  }
+
+  Future<void> _maybeShowConnectionCheckModal(
+    DisplayCheckTrigger trigger, {
+    String? alertMessage,
+  }) async {
+    if (!mounted || _isConnectionModalOpen) return;
+    if (trigger == DisplayCheckTrigger.startup && _startupCheckDone) return;
+    if (trigger == DisplayCheckTrigger.startup) {
+      _startupCheckDone = true;
+    }
+
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return;
+
+    await ref.read(displayBoardViewModelProvider.notifier).ensureInitialized();
+    if (!mounted || _isConnectionModalOpen) return;
+
+    final ui = ref.read(displayBoardViewModelProvider);
+    final hasPairedManager =
+        ui.connectedDeviceId != null && ui.connectedDeviceId!.isNotEmpty;
+
+    if (trigger != DisplayCheckTrigger.disconnect && !hasPairedManager) {
+      return;
+    }
+
+    _isConnectionModalOpen = true;
+    try {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: trigger != DisplayCheckTrigger.disconnect,
+        builder: (_) => DisplayConnectionCheckDialog(
+          trigger: trigger,
+          alertMessage: alertMessage,
+          onOpenSettings: () {
+            if (mounted) context.push('/connection');
+          },
+        ),
+      );
+    } finally {
+      _isConnectionModalOpen = false;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final ui = ref.watch(displayBoardViewModelProvider);
     final snapshot = ui.effectiveSnapshot;
+
+    ref.listen<int>(
+      displayBoardViewModelProvider.select((s) => s.disconnectAlertTick),
+      (prev, next) {
+        if (prev != null && next > prev) {
+          final msg = ref
+              .read(displayBoardViewModelProvider)
+              .disconnectAlertMessage;
+          unawaited(
+            _maybeShowConnectionCheckModal(
+              DisplayCheckTrigger.disconnect,
+              alertMessage: msg,
+            ),
+          );
+        }
+      },
+    );
     final isLandscape =
         MediaQuery.of(context).size.width >= MediaQuery.of(context).size.height;
 
@@ -197,6 +284,7 @@ class _ConnectionStatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final (label, color) = switch (status) {
       DisplayConnectionStatus.connected => (
         deviceName ?? '연결됨',
@@ -209,7 +297,10 @@ class _ConnectionStatusPill extends StatelessWidget {
         '연결 끊김',
         AppColors.connectionLost,
       ),
-      DisplayConnectionStatus.idle => ('연결 설정', AppColors.textMutedDark),
+      DisplayConnectionStatus.idle => (
+        '연결 설정',
+        isDark ? AppColors.textMutedDark : AppColors.textSecondaryLight,
+      ),
     };
 
     return Padding(
@@ -288,19 +379,27 @@ class _HeroCallCard extends StatelessWidget {
             color: highlight ? signalColor : tileBorder,
             width: highlight ? 3 : 1,
           ),
+          boxShadow: isDark
+              ? null
+              : <BoxShadow>[
+                  BoxShadow(
+                    color: AppColors.textPrimaryLight.withValues(alpha: 0.04),
+                    blurRadius: 20,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
         ),
         child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: (constraints.maxHeight - 40).clamp(
-                  0,
-                  double.infinity,
-                ),
-              ),
+          builder: (context, constraints) {
+            final gridMaxHeight = (constraints.maxHeight * 0.28).clamp(
+              64.0,
+              180.0,
+            );
+
+            return Padding(
+              padding: const EdgeInsets.all(20),
               child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   Wrap(
                     alignment: WrapAlignment.center,
@@ -354,106 +453,129 @@ class _HeroCallCard extends StatelessWidget {
                         ),
                     ],
                   ),
-                  SizedBox(height: showAllCountersGrid ? 10 : 16),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: RollingNumberText(
-                      snapshot.currentFormattedNumber,
-                      style: AppTypography.heroCallNumber.copyWith(
-                        color: signalColor,
-                        fontSize: showAllCountersGrid ? 88 : null,
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: SizedBox.expand(
+                      child: FittedBox(
+                        fit: BoxFit.contain,
+                        alignment: Alignment.center,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: RollingNumberText(
+                            snapshot.currentFormattedNumber,
+                            style: AppTypography.heroCallNumber.copyWith(
+                              color: signalColor,
+                              fontSize: 240,
+                              height: 0.98,
+                              letterSpacing: -4,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                  SizedBox(height: showAllCountersGrid ? 8 : 16),
-                  Text(
-                    snapshot.currentCalledNumber == 0
-                        ? (!showCounterName ||
-                                  snapshot.currentCounterName.isEmpty ||
-                                  snapshot.currentCounterId == '__all__'
-                              ? '순번관리하기 연결 대기 중'
-                              : '${snapshot.currentCounterName} 호출 대기 중')
-                        : (!showCounterName ||
-                                  snapshot.currentCounterName.isEmpty ||
-                                  snapshot.currentCounterId == '__all__'
-                              ? '입장해 주세요'
-                              : '${snapshot.currentCounterName}로 오세요'),
-                    style: AppTypography.heroCounterGuide.copyWith(
-                      color: primaryText,
+                  const SizedBox(height: 8),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      snapshot.currentCalledNumber == 0
+                          ? (!showCounterName ||
+                                    snapshot.currentCounterName.isEmpty ||
+                                    snapshot.currentCounterId == '__all__'
+                                ? '순번관리하기 연결 대기 중'
+                                : '${snapshot.currentCounterName} 호출 대기 중')
+                          : (!showCounterName ||
+                                    snapshot.currentCounterName.isEmpty ||
+                                    snapshot.currentCounterId == '__all__'
+                                ? '입장해 주세요'
+                                : '${snapshot.currentCounterName}로 오세요'),
+                      style: AppTypography.heroCounterGuide.copyWith(
+                        color: primaryText,
+                      ),
+                      textAlign: TextAlign.center,
                     ),
-                    textAlign: TextAlign.center,
                   ),
                   if (showAllCountersGrid &&
                       counterEntries.isNotEmpty) ...<Widget>[
-                    const SizedBox(height: 18),
-                    Divider(height: 1, color: tileBorder),
                     const SizedBox(height: 14),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: counterEntries.map((counter) {
-                        final activeCall = callByCounterId[counter.id];
-                        final isLatest =
-                            activeCall != null &&
-                            snapshot.currentCounterId == counter.id;
-                        return Container(
-                          constraints: const BoxConstraints(
-                            minWidth: 132,
-                            maxWidth: 180,
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isLatest
-                                ? signalColor.withValues(alpha: 0.14)
-                                : tileBg,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: isLatest ? signalColor : tileBorder,
-                              width: isLatest ? 2 : 1,
-                            ),
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              Text(
-                                counter.name,
-                                style: AppTypography.caption.copyWith(
-                                  color: isLatest ? signalColor : secondaryText,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                    Divider(height: 1, color: tileBorder),
+                    const SizedBox(height: 12),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: gridMaxHeight),
+                      child: SingleChildScrollView(
+                        child: Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 10,
+                          runSpacing: 10,
+                          children: counterEntries.map((counter) {
+                            final activeCall = callByCounterId[counter.id];
+                            final isLatest =
+                                activeCall != null &&
+                                snapshot.currentCounterId == counter.id;
+                            return Container(
+                              constraints: const BoxConstraints(
+                                minWidth: 132,
+                                maxWidth: 180,
                               ),
-                              const SizedBox(height: 4),
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  activeCall != null
-                                      ? '${activeCall.currentFormattedNumber}번'
-                                      : '대기 중',
-                                  style: AppTypography.headerTitle.copyWith(
-                                    color: activeCall != null
-                                        ? (isLatest ? signalColor : primaryText)
-                                        : secondaryText,
-                                    fontWeight: FontWeight.w800,
-                                    fontFeatures: AppTypography.tabularFeatures,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isLatest
+                                    ? signalColor.withValues(alpha: 0.14)
+                                    : tileBg,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: isLatest ? signalColor : tileBorder,
+                                  width: isLatest ? 2 : 1,
+                                ),
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  Text(
+                                    counter.name,
+                                    style: AppTypography.caption.copyWith(
+                                      color: isLatest
+                                          ? signalColor
+                                          : secondaryText,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                ),
+                                  const SizedBox(height: 4),
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      activeCall != null
+                                          ? '${activeCall.currentFormattedNumber}번'
+                                          : '대기 중',
+                                      style: AppTypography.headerTitle.copyWith(
+                                        color: activeCall != null
+                                            ? (isLatest
+                                                  ? signalColor
+                                                  : primaryText)
+                                            : secondaryText,
+                                        fontWeight: FontWeight.w800,
+                                        fontFeatures:
+                                            AppTypography.tabularFeatures,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
-                        );
-                      }).toList(),
+                            );
+                          }).toList(),
+                        ),
+                      ),
                     ),
                   ],
                 ],
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );
