@@ -122,7 +122,7 @@ class DisplaySnapshotCache {
       announcement: prefs.getString(_announcementKey),
       displayName: prefs.getString(_displayNameKey),
       counterFilterId: prefs.getString(_counterFilterKey),
-      isDarkMode: prefs.getBool(_darkModeKey) ?? true,
+      isDarkMode: prefs.getBool(_darkModeKey) ?? false,
       soundEnabled: prefs.getBool(_soundEnabledKey) ?? true,
       showCounterName: prefs.getBool(_showCounterNameKey) ?? true,
     );

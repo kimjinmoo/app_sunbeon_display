@@ -76,15 +76,15 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     final formatted = _previewNumber.toString().padLeft(3, '0');
 
     return Scaffold(
-      backgroundColor: AppColors.bgCanvasDark,
+      backgroundColor: AppColors.bgCanvasLight,
       body: DecoratedBox(
-        decoration: BoxDecoration(
+        decoration: const BoxDecoration(
           gradient: RadialGradient(
-            center: const Alignment(0, -0.2),
-            radius: 1.1,
+            center: Alignment(0, -0.2),
+            radius: 1.15,
             colors: <Color>[
-              AppColors.callHighlight.withValues(alpha: 0.14),
-              AppColors.bgCanvasDark,
+              AppColors.brandPrimarySoftLight,
+              AppColors.bgCanvasLight,
             ],
           ),
         ),
@@ -103,7 +103,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                   Text(
                         AppConstants.appName,
                         style: AppTypography.heroCounterGuide.copyWith(
-                          color: AppColors.textPrimaryDark,
+                          color: AppColors.textPrimaryLight,
                           letterSpacing: -0.4,
                         ),
                       )
@@ -118,7 +118,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                   Text(
                         '실시간 순번 안내 전광판',
                         style: AppTypography.headerTitle.copyWith(
-                          color: AppColors.textSecondaryDark,
+                          color: AppColors.textSecondaryLight,
                           fontWeight: FontWeight.w500,
                         ),
                       )
@@ -157,11 +157,11 @@ class _AnimatedDisplayBoardEmblem extends StatelessWidget {
                 animation: pulseAnimation,
                 builder: (context, child) {
                   final borderColor = Color.lerp(
-                    AppColors.borderSubtleDark,
+                    AppColors.borderSubtleLight,
                     AppColors.callHighlight,
-                    0.45 + (pulseAnimation.value * 0.55),
+                    0.4 + (pulseAnimation.value * 0.6),
                   )!;
-                  final shadowAlpha = 0.16 + (pulseAnimation.value * 0.2);
+                  final shadowAlpha = 0.1 + (pulseAnimation.value * 0.14);
 
                   return Container(
                     width: 210,
@@ -170,7 +170,7 @@ class _AnimatedDisplayBoardEmblem extends StatelessWidget {
                       vertical: 18,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.bgSurfaceDark,
+                      color: AppColors.bgSurfaceLight,
                       borderRadius: BorderRadius.circular(24),
                       border: Border.all(color: borderColor, width: 2.2),
                       boxShadow: <BoxShadow>[
@@ -178,8 +178,9 @@ class _AnimatedDisplayBoardEmblem extends StatelessWidget {
                           color: AppColors.callHighlight.withValues(
                             alpha: shadowAlpha,
                           ),
-                          blurRadius: 32,
+                          blurRadius: 28,
                           spreadRadius: 2,
+                          offset: const Offset(0, 8),
                         ),
                       ],
                     ),
@@ -195,7 +196,7 @@ class _AnimatedDisplayBoardEmblem extends StatelessWidget {
                         Text(
                           'CALLING',
                           style: AppTypography.caption.copyWith(
-                            color: AppColors.textMutedDark,
+                            color: AppColors.textMutedLight,
                             letterSpacing: 1.4,
                             fontWeight: FontWeight.w700,
                           ),
@@ -237,13 +238,13 @@ class _AnimatedDisplayBoardEmblem extends StatelessWidget {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.bgElevatedDark,
+                        color: AppColors.callHighlightSoftLight,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
                         '1번 창구',
                         style: AppTypography.caption.copyWith(
-                          color: AppColors.textPrimaryDark,
+                          color: AppColors.callHighlight,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -271,9 +272,9 @@ class _DisplaySplashStatusPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        color: AppColors.bgSurfaceDark,
+        color: AppColors.bgSurfaceLight,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.borderSubtleDark),
+        border: Border.all(color: AppColors.borderSubtleLight),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -290,7 +291,7 @@ class _DisplaySplashStatusPill extends StatelessWidget {
           Text(
             '전광판 화면을 준비하고 있습니다',
             style: AppTypography.caption.copyWith(
-              color: AppColors.textSecondaryDark,
+              color: AppColors.textSecondaryLight,
             ),
           ),
         ],

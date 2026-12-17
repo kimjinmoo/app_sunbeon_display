@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/app_info/app_update_dialog.dart';
 import '../../../core/ble/ble_central_gateway.dart';
 import '../../../core/display/screen_keep_on_service.dart';
 import '../../../core/theme/app_colors.dart';
@@ -30,6 +31,9 @@ class _DisplayBoardScreenState extends ConsumerState<DisplayBoardScreen> {
     unawaited(
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
     );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(showStartupUpdateDialogIfNeeded(context));
+    });
   }
 
   @override

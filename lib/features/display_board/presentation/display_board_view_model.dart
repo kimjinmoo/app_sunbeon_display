@@ -28,11 +28,13 @@ abstract class DisplayBoardUiState with _$DisplayBoardUiState {
     String? counterFilterId,
     @Default(AppConstants.appName) String storeTitle,
     @Default(AppConstants.defaultAnnouncement) String announcement,
-    @Default(true) bool isDarkMode,
+    @Default(false) bool isDarkMode,
     @Default(true) bool soundEnabled,
     @Default(true) bool showCounterName,
     @Default(false) bool callHighlightActive,
     String? lastError,
+    String? disconnectAlertMessage,
+    @Default(0) int disconnectAlertTick,
   }) = _DisplayBoardUiState;
 
   /// Parsed multi-selected counter IDs (empty means all counters).
@@ -72,14 +74,33 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
   Timer? _highlightTimer;
   String? _lastCallEventId;
   bool _hasUserInteraction = false;
+  bool _wasConnected = false;
+  Completer<void> _initCompleter = Completer<void>();
+
+  /// Completes once persisted settings and paired manager device are loaded.
+  Future<void> ensureInitialized() => _initCompleter.future;
 
   @override
   DisplayBoardUiState build() {
     final gateway = ref.watch(displayTransportGatewayProvider);
+    _initCompleter = Completer<void>();
+    _wasConnected = gateway.currentStatus == DisplayConnectionStatus.connected;
 
     _statusSub?.cancel();
     _statusSub = gateway.statusStream.listen((status) {
+      final wasConnected = _wasConnected;
       state = state.copyWith(connectionStatus: status);
+      if (status == DisplayConnectionStatus.connected) {
+        _wasConnected = true;
+        clearDisconnectAlert();
+      } else if (status == DisplayConnectionStatus.disconnected &&
+          wasConnected &&
+          state.connectedDeviceId != null) {
+        _wasConnected = false;
+        triggerDisconnectAlert(
+          '순번관리하기(${state.connectedDeviceName ?? '허브'}) 연결이 끊겼습니다. 재접속 및 동기화를 확인해 주세요.',
+        );
+      }
     });
 
     _snapshotSub?.cancel();
@@ -106,35 +127,44 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
   }
 
   Future<void> _restorePersistedState() async {
-    final cache = ref.read(displaySnapshotCacheProvider);
-    final clientId = await cache.getOrCreateClientId();
-    final savedSnapshot = await cache.loadSnapshot();
-    final savedSettings = await cache.loadSettings();
-    final savedDevice = await cache.loadManagerDevice();
-    if (!ref.mounted) return;
+    try {
+      final cache = ref.read(displaySnapshotCacheProvider);
+      final clientId = await cache.getOrCreateClientId();
+      final savedSnapshot = await cache.loadSnapshot();
+      final savedSettings = await cache.loadSettings();
+      final savedDevice = await cache.loadManagerDevice();
+      if (!ref.mounted) return;
 
-    if (_lastCallEventId == null && savedSnapshot?.callEventId != null) {
-      _lastCallEventId = savedSnapshot!.callEventId;
-    }
+      if (_lastCallEventId == null && savedSnapshot?.callEventId != null) {
+        _lastCallEventId = savedSnapshot!.callEventId;
+      }
 
-    if (!_hasUserInteraction) {
-      state = state.copyWith(
-        clientId: clientId,
-        snapshot: savedSnapshot ?? state.snapshot,
-        storeTitle: savedSettings.storeTitle ?? state.storeTitle,
-        announcement: savedSettings.announcement ?? state.announcement,
-        displayName: savedSettings.displayName ?? state.displayName,
-        counterFilterId: savedSettings.counterFilterId,
-        isDarkMode: savedSettings.isDarkMode,
-        soundEnabled: savedSettings.soundEnabled,
-        showCounterName: savedSettings.showCounterName,
-        connectedDeviceId: savedDevice?.id,
-        connectedDeviceName: savedDevice?.name,
-      );
+      if (!_hasUserInteraction) {
+        state = state.copyWith(
+          clientId: clientId,
+          snapshot: savedSnapshot ?? state.snapshot,
+          storeTitle: savedSettings.storeTitle ?? state.storeTitle,
+          announcement: savedSettings.announcement ?? state.announcement,
+          displayName: savedSettings.displayName ?? state.displayName,
+          counterFilterId: savedSettings.counterFilterId,
+          isDarkMode: savedSettings.isDarkMode,
+          soundEnabled: savedSettings.soundEnabled,
+          showCounterName: savedSettings.showCounterName,
+          connectedDeviceId: savedDevice?.id,
+          connectedDeviceName: savedDevice?.name,
+        );
+      } else if (state.clientId == null) {
+        state = state.copyWith(clientId: clientId);
+      }
 
-      if (savedDevice != null) {
+      if (!_initCompleter.isCompleted) {
+        _initCompleter.complete();
+      }
+
+      if (!_hasUserInteraction && savedDevice != null) {
         final gateway = ref.read(displayTransportGatewayProvider);
-        if (await gateway.ensurePermissions() &&
+        if (gateway.currentStatus == DisplayConnectionStatus.idle &&
+            await gateway.ensurePermissions() &&
             ref.mounted &&
             !_hasUserInteraction) {
           await gateway.connect(
@@ -146,8 +176,10 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
           );
         }
       }
-    } else if (state.clientId == null) {
-      state = state.copyWith(clientId: clientId);
+    } finally {
+      if (!_initCompleter.isCompleted) {
+        _initCompleter.complete();
+      }
     }
   }
 
@@ -215,14 +247,70 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
     await ref.read(displayTransportGatewayProvider).requestStatus();
   }
 
+  /// Verifies connection to the saved Manager hub and requests latest queue
+  /// snapshot, reconnecting if necessary. Returns `true` when connected.
+  Future<bool> checkConnectionAndSync() async {
+    await ensureInitialized();
+    if (!ref.mounted) return false;
+    final deviceId = state.connectedDeviceId;
+    final deviceName = state.connectedDeviceName;
+    if (deviceId == null || deviceName == null) return false;
+
+    final gateway = ref.read(displayTransportGatewayProvider);
+    if (gateway.currentStatus == DisplayConnectionStatus.connected) {
+      await gateway.requestStatus();
+      clearDisconnectAlert();
+      return true;
+    }
+
+    final granted = await gateway.ensurePermissions();
+    if (!granted || !ref.mounted) return false;
+
+    final clientId =
+        state.clientId ??
+        await ref.read(displaySnapshotCacheProvider).getOrCreateClientId();
+    if (!ref.mounted) return false;
+
+    await gateway.connect(
+      deviceId: deviceId,
+      deviceName: deviceName,
+      clientId: clientId,
+      displayName: state.displayName,
+      counterFilterId: state.counterFilterId,
+    );
+    if (!ref.mounted) return false;
+
+    final ok = gateway.currentStatus == DisplayConnectionStatus.connected;
+    if (ok) {
+      clearDisconnectAlert();
+    }
+    return ok;
+  }
+
+  /// Triggers a disconnect/reconnect modal alert (also usable for tests).
+  void triggerDisconnectAlert(String message) {
+    state = state.copyWith(
+      disconnectAlertMessage: message,
+      disconnectAlertTick: state.disconnectAlertTick + 1,
+    );
+  }
+
+  void clearDisconnectAlert() {
+    if (state.disconnectAlertMessage != null) {
+      state = state.copyWith(disconnectAlertMessage: null);
+    }
+  }
+
   Future<void> disconnect() async {
     _hasUserInteraction = true;
+    _wasConnected = false;
     await ref.read(displayTransportGatewayProvider).disconnect();
     await ref.read(displaySnapshotCacheProvider).clearManagerDevice();
     state = state.copyWith(
       connectedDeviceId: null,
       connectedDeviceName: null,
       connectionStatus: DisplayConnectionStatus.idle,
+      disconnectAlertMessage: null,
     );
   }
 

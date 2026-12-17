@@ -15,6 +15,7 @@ abstract final class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: 'Pretendard',
       colorScheme: scheme,
       scaffoldBackgroundColor: AppColors.bgCanvasDark,
       cardTheme: CardThemeData(
@@ -45,6 +46,7 @@ abstract final class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: 'Pretendard',
       colorScheme: scheme,
       scaffoldBackgroundColor: AppColors.bgCanvasLight,
       cardTheme: CardThemeData(

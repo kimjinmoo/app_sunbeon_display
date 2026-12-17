@@ -75,6 +75,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               children: <Widget>[
                 SwitchListTile.adaptive(
                   title: const Text('어두운 전광판 테마 (고대비 Dark)'),
+                  subtitle: const Text(
+                    '기본값은 밝은 톤이며, 어두운 환경에서는 Dark 모드를 켤 수 있습니다.',
+                  ),
                   value: ui.isDarkMode,
                   onChanged: (v) => ref
                       .read(displayBoardViewModelProvider.notifier)
