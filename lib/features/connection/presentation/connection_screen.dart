@@ -21,6 +21,8 @@ class _ConnectionScreenState extends ConsumerState<ConnectionScreen> {
   List<DiscoveredManagerDevice> _devices = const <DiscoveredManagerDevice>[];
   bool _scanning = false;
   bool _syncing = false;
+  bool _disconnecting = false;
+  String? _connectingDeviceId;
   int _demoCounter = 1;
 
   @override
@@ -105,6 +107,53 @@ class _ConnectionScreenState extends ConsumerState<ConnectionScreen> {
     }
   }
 
+  Future<void> _handleConnect(DiscoveredManagerDevice device) async {
+    if (_connectingDeviceId != null || _disconnecting) return;
+    await _scanSub?.cancel();
+    setState(() {
+      _scanning = false;
+      _connectingDeviceId = device.id;
+    });
+    try {
+      await ref
+          .read(displayBoardViewModelProvider.notifier)
+          .connectToManager(deviceId: device.id, deviceName: device.name);
+      if (!mounted) return;
+      final connected =
+          ref.read(displayBoardViewModelProvider).connectionStatus ==
+          DisplayConnectionStatus.connected;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            connected
+                ? '${device.name}에 연결되었습니다.'
+                : '${device.name} 연결을 시도하고 있습니다.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _connectingDeviceId = null);
+      }
+    }
+  }
+
+  Future<void> _handleDisconnect() async {
+    if (_disconnecting || _connectingDeviceId != null) return;
+    setState(() => _disconnecting = true);
+    try {
+      await ref.read(displayBoardViewModelProvider.notifier).disconnect();
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('순번관리하기 연결을 해제했습니다.')));
+    } finally {
+      if (mounted) {
+        setState(() => _disconnecting = false);
+      }
+    }
+  }
+
   String _statusLabel(DisplayConnectionStatus status) {
     return switch (status) {
       DisplayConnectionStatus.connected => '연결됨 · 실시간 자동 동기화 중',
@@ -121,6 +170,12 @@ class _ConnectionScreenState extends ConsumerState<ConnectionScreen> {
     final ui = ref.watch(displayBoardViewModelProvider);
     final isConnected =
         ui.connectionStatus == DisplayConnectionStatus.connected;
+    final isTransitioning =
+        _connectingDeviceId != null ||
+        _disconnecting ||
+        ui.connectionStatus == DisplayConnectionStatus.scanning ||
+        ui.connectionStatus == DisplayConnectionStatus.connecting ||
+        ui.connectionStatus == DisplayConnectionStatus.reconnecting;
     final hasPaired = ui.connectedDeviceId != null;
 
     return Scaffold(
@@ -148,28 +203,53 @@ class _ConnectionScreenState extends ConsumerState<ConnectionScreen> {
           ),
           const SizedBox(height: 12),
           Card(
+            clipBehavior: Clip.antiAlias,
             child: Column(
               children: <Widget>[
                 ListTile(
-                  leading: Icon(
-                    Icons.bluetooth_connected_rounded,
-                    color: isConnected
-                        ? AppColors.callHighlight
-                        : AppColors.recallPulse,
-                  ),
+                  leading: isTransitioning
+                      ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(strokeWidth: 2.4),
+                        )
+                      : Icon(
+                          Icons.bluetooth_connected_rounded,
+                          color: isConnected
+                              ? AppColors.callHighlight
+                              : AppColors.recallPulse,
+                        ),
                   title: Text(
                     ui.connectedDeviceName ?? '연결된 순번관리하기 없음',
                     style: AppTypography.headerTitle,
                   ),
                   subtitle: Text(
-                    '상태: ${_statusLabel(ui.connectionStatus)}${ui.lastError != null ? '\n${ui.lastError}' : ''}',
+                    _disconnecting
+                        ? '상태: 연결 해제 중...'
+                        : '상태: ${_statusLabel(ui.connectionStatus)}${ui.lastError != null ? '\n${ui.lastError}' : ''}',
                   ),
                   trailing: hasPaired
                       ? TextButton(
-                          onPressed: () => ref
-                              .read(displayBoardViewModelProvider.notifier)
-                              .disconnect(),
-                          child: const Text('연결 해제'),
+                          onPressed:
+                              (_disconnecting || _connectingDeviceId != null)
+                              ? null
+                              : _handleDisconnect,
+                          child: _disconnecting
+                              ? const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: <Widget>[
+                                    SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    ),
+                                    SizedBox(width: 6),
+                                    Text('해제 중...'),
+                                  ],
+                                )
+                              : const Text('연결 해제'),
                         )
                       : null,
                 ),
@@ -179,7 +259,10 @@ class _ConnectionScreenState extends ConsumerState<ConnectionScreen> {
                     child: Align(
                       alignment: Alignment.centerRight,
                       child: OutlinedButton.icon(
-                        onPressed: _syncing
+                        onPressed:
+                            (_syncing ||
+                                _disconnecting ||
+                                _connectingDeviceId != null)
                             ? null
                             : _handleManualSyncOrReconnect,
                         icon: _syncing
@@ -195,12 +278,17 @@ class _ConnectionScreenState extends ConsumerState<ConnectionScreen> {
                       ),
                     ),
                   ),
+                if (isTransitioning)
+                  const LinearProgressIndicator(minHeight: 3),
               ],
             ),
           ),
           const SizedBox(height: 12),
           FilledButton.icon(
-            onPressed: _scanning ? null : _startScan,
+            onPressed:
+                (_scanning || _disconnecting || _connectingDeviceId != null)
+                ? null
+                : _startScan,
             icon: _scanning
                 ? const SizedBox(
                     width: 18,
@@ -218,12 +306,23 @@ class _ConnectionScreenState extends ConsumerState<ConnectionScreen> {
                 title: Text(d.name),
                 subtitle: Text('${d.id} · 신호 ${d.rssi} dBm'),
                 trailing: FilledButton.tonal(
-                  onPressed: () async {
-                    await ref
-                        .read(displayBoardViewModelProvider.notifier)
-                        .connectToManager(deviceId: d.id, deviceName: d.name);
-                  },
-                  child: const Text('연결'),
+                  onPressed: (_connectingDeviceId != null || _disconnecting)
+                      ? null
+                      : () => _handleConnect(d),
+                  child: _connectingDeviceId == d.id
+                      ? const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            SizedBox(width: 6),
+                            Text('연결 중...'),
+                          ],
+                        )
+                      : const Text('연결'),
                 ),
               ),
             ),
