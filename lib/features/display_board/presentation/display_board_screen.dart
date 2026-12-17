@@ -87,6 +87,11 @@ class _DisplayBoardScreenState extends ConsumerState<DisplayBoardScreen> {
                             child: _HeroCallCard(
                               snapshot: snapshot,
                               highlight: ui.callHighlightActive,
+                              showAllCountersGrid:
+                                  (ui.counterFilterId == null ||
+                                      ui.counterFilterId!.isEmpty) &&
+                                  (snapshot.counters.length > 1 ||
+                                      snapshot.counterCalls.length > 1),
                               cardColor: cardColor,
                               primaryText: primaryText,
                               secondaryText: secondaryText,
@@ -113,6 +118,11 @@ class _DisplayBoardScreenState extends ConsumerState<DisplayBoardScreen> {
                             child: _HeroCallCard(
                               snapshot: snapshot,
                               highlight: ui.callHighlightActive,
+                              showAllCountersGrid:
+                                  (ui.counterFilterId == null ||
+                                      ui.counterFilterId!.isEmpty) &&
+                                  (snapshot.counters.length > 1 ||
+                                      snapshot.counterCalls.length > 1),
                               cardColor: cardColor,
                               primaryText: primaryText,
                               secondaryText: secondaryText,
@@ -227,6 +237,7 @@ class _HeroCallCard extends StatelessWidget {
   const _HeroCallCard({
     required this.snapshot,
     required this.highlight,
+    required this.showAllCountersGrid,
     required this.cardColor,
     required this.primaryText,
     required this.secondaryText,
@@ -234,6 +245,7 @@ class _HeroCallCard extends StatelessWidget {
 
   final QueueDisplaySnapshot snapshot;
   final bool highlight;
+  final bool showAllCountersGrid;
   final Color cardColor;
   final Color primaryText;
   final Color secondaryText;
@@ -243,6 +255,22 @@ class _HeroCallCard extends StatelessWidget {
     final signalColor = snapshot.isRecall
         ? AppColors.recallPulse
         : AppColors.callHighlight;
+    final isDark = cardColor == AppColors.bgSurfaceDark;
+    final tileBg = isDark
+        ? AppColors.bgElevatedDark
+        : AppColors.bgElevatedLight;
+    final tileBorder = isDark
+        ? AppColors.borderSubtleDark
+        : AppColors.borderSubtleLight;
+
+    final callByCounterId = <String, CounterCallSummary>{
+      for (final c in snapshot.counterCalls) c.counterId: c,
+    };
+    final counterEntries = snapshot.counters.isNotEmpty
+        ? snapshot.counters
+        : snapshot.counterCalls
+              .map((c) => CounterInfo(id: c.counterId, name: c.counterName))
+              .toList();
 
     return RepaintBoundary(
       child: AnimatedContainer(
@@ -251,89 +279,171 @@ class _HeroCallCard extends StatelessWidget {
           color: cardColor,
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
-            color: highlight
-                ? signalColor
-                : (cardColor == AppColors.bgSurfaceDark
-                      ? AppColors.borderSubtleDark
-                      : AppColors.borderSubtleLight),
+            color: highlight ? signalColor : tileBorder,
             width: highlight ? 3 : 1,
           ),
         ),
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: <Widget>[
-                Text(
-                  '현재 호출 번호',
-                  style: AppTypography.headerTitle.copyWith(
-                    color: secondaryText,
-                  ),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: (constraints.maxHeight - 40).clamp(
+                  0,
+                  double.infinity,
                 ),
-                if (snapshot.currentCalledNumber > 0) ...<Widget>[
-                  const SizedBox(width: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.callHighlight.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.callHighlight),
-                    ),
-                    child: Text(
-                      '입장 가능',
-                      style: AppTypography.caption.copyWith(
-                        color: AppColors.callHighlight,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-                if (snapshot.isRecall) ...<Widget>[
-                  const SizedBox(width: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.recallPulse,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      '재호출',
-                      style: AppTypography.caption.copyWith(
-                        color: AppColors.textPrimaryLight,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            const SizedBox(height: 16),
-            RollingNumberText(
-              snapshot.currentFormattedNumber,
-              style: AppTypography.heroCallNumber.copyWith(color: signalColor),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              snapshot.currentCalledNumber == 0
-                  ? (snapshot.currentCounterName.isEmpty
-                        ? '순번관리하기 연결 대기 중'
-                        : '${snapshot.currentCounterName} 호출 대기 중')
-                  : (snapshot.currentCounterName.isEmpty
-                        ? '호출 중'
-                        : '${snapshot.currentCounterName}로 오세요'),
-              style: AppTypography.heroCounterGuide.copyWith(
-                color: primaryText,
               ),
-              textAlign: TextAlign.center,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: <Widget>[
+                      Text(
+                        '현재 호출 번호',
+                        style: AppTypography.headerTitle.copyWith(
+                          color: secondaryText,
+                        ),
+                      ),
+                      if (snapshot.currentCalledNumber > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.callHighlight.withValues(
+                              alpha: 0.16,
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.callHighlight),
+                          ),
+                          child: Text(
+                            '입장 가능',
+                            style: AppTypography.caption.copyWith(
+                              color: AppColors.callHighlight,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      if (snapshot.isRecall)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.recallPulse,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            '재호출',
+                            style: AppTypography.caption.copyWith(
+                              color: AppColors.textPrimaryLight,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  SizedBox(height: showAllCountersGrid ? 10 : 16),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: RollingNumberText(
+                      snapshot.currentFormattedNumber,
+                      style: AppTypography.heroCallNumber.copyWith(
+                        color: signalColor,
+                        fontSize: showAllCountersGrid ? 88 : null,
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: showAllCountersGrid ? 8 : 16),
+                  Text(
+                    snapshot.currentCalledNumber == 0
+                        ? (snapshot.currentCounterName.isEmpty
+                              ? '순번관리하기 연결 대기 중'
+                              : '${snapshot.currentCounterName} 호출 대기 중')
+                        : (snapshot.currentCounterName.isEmpty
+                              ? '호출 중'
+                              : '${snapshot.currentCounterName}로 오세요'),
+                    style: AppTypography.heroCounterGuide.copyWith(
+                      color: primaryText,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  if (showAllCountersGrid &&
+                      counterEntries.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 18),
+                    Divider(height: 1, color: tileBorder),
+                    const SizedBox(height: 14),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: counterEntries.map((counter) {
+                        final activeCall = callByCounterId[counter.id];
+                        final isLatest =
+                            activeCall != null &&
+                            snapshot.currentCounterId == counter.id;
+                        return Container(
+                          constraints: const BoxConstraints(
+                            minWidth: 132,
+                            maxWidth: 180,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isLatest
+                                ? signalColor.withValues(alpha: 0.14)
+                                : tileBg,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: isLatest ? signalColor : tileBorder,
+                              width: isLatest ? 2 : 1,
+                            ),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Text(
+                                counter.name,
+                                style: AppTypography.caption.copyWith(
+                                  color: isLatest ? signalColor : secondaryText,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 4),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  activeCall != null
+                                      ? '${activeCall.currentFormattedNumber}번'
+                                      : '대기 중',
+                                  style: AppTypography.headerTitle.copyWith(
+                                    color: activeCall != null
+                                        ? (isLatest ? signalColor : primaryText)
+                                        : secondaryText,
+                                    fontWeight: FontWeight.w800,
+                                    fontFeatures: AppTypography.tabularFeatures,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ],
+              ),
             ),
-          ],
+          ),
         ),
       ),
     );
