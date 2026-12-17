@@ -111,7 +111,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   const Text('표시 창구 선택', style: AppTypography.headerTitle),
                   const SizedBox(height: 6),
                   const Text(
-                    '전체 창구 또는 특정 창구 호출만 선택해 표시할 수 있습니다.',
+                    '전체 창구를 동시에 표시하거나, 원하는 창구를 여러 개 선택해 동시에 표시할 수 있습니다.',
                     style: AppTypography.caption,
                   ),
                   const SizedBox(height: 10),
@@ -119,22 +119,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     spacing: 8,
                     runSpacing: 8,
                     children: <Widget>[
-                      ChoiceChip(
-                        label: const Text('전체 창구'),
-                        selected:
-                            ui.counterFilterId == null ||
-                            ui.counterFilterId!.isEmpty,
+                      FilterChip(
+                        label: const Text('전체 창구 (동시 표시)'),
+                        selected: ui.selectedCounterIds.isEmpty,
                         onSelected: (_) => ref
                             .read(displayBoardViewModelProvider.notifier)
                             .updateSettings(clearCounterFilter: true),
                       ),
                       for (final c in counters)
-                        ChoiceChip(
+                        FilterChip(
                           label: Text(c.name),
-                          selected: ui.counterFilterId == c.id,
+                          selected: ui.selectedCounterIds.contains(c.id),
                           onSelected: (_) => ref
                               .read(displayBoardViewModelProvider.notifier)
-                              .updateSettings(counterFilterId: c.id),
+                              .toggleCounterSelection(c.id),
                         ),
                     ],
                   ),

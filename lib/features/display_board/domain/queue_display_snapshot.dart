@@ -88,30 +88,62 @@ abstract class QueueDisplaySnapshot with _$QueueDisplaySnapshot {
     if (counterFilterId == null || counterFilterId.isEmpty) {
       return this;
     }
-
-    final matchingCounter = counterCalls
-        .where((c) => c.counterId == counterFilterId)
-        .firstOrNull;
-    final matchingRecent = recentCalls
-        .where((r) => r.counterId == counterFilterId)
+    final ids = counterFilterId
+        .split(',')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
         .toList();
-    final counterLabel = counters
-        .where((c) => c.id == counterFilterId)
-        .firstOrNull
-        ?.name;
+    return projectForCounters(ids);
+  }
 
-    final isTargetCallEvent = currentCounterId == counterFilterId;
+  /// Projects a 1:N shared broadcast snapshot for one or more [counterFilterIds].
+  /// Returns `this` unchanged when [counterFilterIds] is empty (all counters).
+  /// Calls targeted to `__all__` (`전체`) always pass through to every display.
+  QueueDisplaySnapshot projectForCounters(List<String> counterFilterIds) {
+    if (counterFilterIds.isEmpty) {
+      return this;
+    }
+    const allId = '__all__';
+    final idSet = <String>{...counterFilterIds, allId};
+    final filteredCounters = counters
+        .where((c) => counterFilterIds.contains(c.id))
+        .toList();
+    final filteredCalls = counterCalls
+        .where((c) => idSet.contains(c.counterId))
+        .toList();
+    final filteredRecent = recentCalls
+        .where((r) => r.counterId != null && idSet.contains(r.counterId))
+        .toList();
+
+    CounterCallSummary? latestCall;
+    for (final call in filteredCalls) {
+      if (latestCall == null || call.calledAt.isAfter(latestCall.calledAt)) {
+        latestCall = call;
+      }
+    }
+
+    final isTargetCallEvent =
+        currentCounterId != null && idSet.contains(currentCounterId);
+    final fallbackCounterName = filteredCounters.length == 1
+        ? filteredCounters.first.name
+        : '';
 
     return copyWith(
       currentCalledNumber:
-          matchingCounter?.currentTicketNumber ??
+          latestCall?.currentTicketNumber ??
           (isTargetCallEvent ? currentCalledNumber : 0),
       currentFormattedNumber:
-          matchingCounter?.currentFormattedNumber ??
+          latestCall?.currentFormattedNumber ??
           (isTargetCallEvent ? currentFormattedNumber : '000'),
-      currentCounterId: counterFilterId,
-      currentCounterName: matchingCounter?.counterName ?? counterLabel ?? '',
-      recentCalls: matchingRecent,
+      currentCounterId:
+          latestCall?.counterId ??
+          (isTargetCallEvent
+              ? currentCounterId
+              : (counterFilterIds.length == 1 ? counterFilterIds.first : null)),
+      currentCounterName: latestCall?.counterName ?? fallbackCounterName,
+      counters: filteredCounters,
+      counterCalls: filteredCalls,
+      recentCalls: filteredRecent,
       isRecall: isTargetCallEvent ? isRecall : false,
     );
   }

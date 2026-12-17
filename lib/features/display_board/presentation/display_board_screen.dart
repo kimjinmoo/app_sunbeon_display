@@ -89,8 +89,6 @@ class _DisplayBoardScreenState extends ConsumerState<DisplayBoardScreen> {
                               highlight: ui.callHighlightActive,
                               showAllCountersGrid:
                                   ui.showCounterName &&
-                                  (ui.counterFilterId == null ||
-                                      ui.counterFilterId!.isEmpty) &&
                                   (snapshot.counters.length > 1 ||
                                       snapshot.counterCalls.length > 1),
                               showCounterName: ui.showCounterName,
@@ -122,8 +120,6 @@ class _DisplayBoardScreenState extends ConsumerState<DisplayBoardScreen> {
                               highlight: ui.callHighlightActive,
                               showAllCountersGrid:
                                   ui.showCounterName &&
-                                  (ui.counterFilterId == null ||
-                                      ui.counterFilterId!.isEmpty) &&
                                   (snapshot.counters.length > 1 ||
                                       snapshot.counterCalls.length > 1),
                               showCounterName: ui.showCounterName,
@@ -369,11 +365,13 @@ class _HeroCallCard extends StatelessWidget {
                   Text(
                     snapshot.currentCalledNumber == 0
                         ? (!showCounterName ||
-                                  snapshot.currentCounterName.isEmpty
+                                  snapshot.currentCounterName.isEmpty ||
+                                  snapshot.currentCounterId == '__all__'
                               ? '순번관리하기 연결 대기 중'
                               : '${snapshot.currentCounterName} 호출 대기 중')
                         : (!showCounterName ||
-                                  snapshot.currentCounterName.isEmpty
+                                  snapshot.currentCounterName.isEmpty ||
+                                  snapshot.currentCounterId == '__all__'
                               ? '입장해 주세요'
                               : '${snapshot.currentCounterName}로 오세요'),
                     style: AppTypography.heroCounterGuide.copyWith(

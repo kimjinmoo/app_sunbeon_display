@@ -35,9 +35,20 @@ abstract class DisplayBoardUiState with _$DisplayBoardUiState {
     String? lastError,
   }) = _DisplayBoardUiState;
 
+  /// Parsed multi-selected counter IDs (empty means all counters).
+  List<String> get selectedCounterIds {
+    final raw = counterFilterId;
+    if (raw == null || raw.trim().isEmpty) return const <String>[];
+    return raw
+        .split(',')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+  }
+
   /// Returns the snapshot projected for [counterFilterId] (or all counters).
   QueueDisplaySnapshot get effectiveSnapshot =>
-      snapshot.projectForCounter(counterFilterId);
+      snapshot.projectForCounters(selectedCounterIds);
 }
 
 @Riverpod(keepAlive: true)
@@ -141,11 +152,12 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
   }
 
   void _onSnapshotReceived(QueueDisplaySnapshot snapshot) {
-    final filterId = state.counterFilterId;
+    final selectedIds = state.selectedCounterIds;
     final matchesFilter =
-        filterId == null ||
-        filterId.isEmpty ||
-        snapshot.currentCounterId == filterId;
+        selectedIds.isEmpty ||
+        snapshot.currentCounterId == '__all__' ||
+        (snapshot.currentCounterId != null &&
+            selectedIds.contains(snapshot.currentCounterId));
 
     final isNewCallEvent =
         matchesFilter &&
@@ -264,6 +276,20 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
             displayName: nextDisplayName,
             counterFilterId: nextFilter,
           );
+    }
+  }
+
+  Future<void> toggleCounterSelection(String counterId) async {
+    final current = List<String>.of(state.selectedCounterIds);
+    if (current.contains(counterId)) {
+      current.remove(counterId);
+    } else {
+      current.add(counterId);
+    }
+    if (current.isEmpty) {
+      await updateSettings(clearCounterFilter: true);
+    } else {
+      await updateSettings(counterFilterId: current.join(','));
     }
   }
 
