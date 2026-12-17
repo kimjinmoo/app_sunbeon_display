@@ -91,6 +91,8 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
   String? _counterFilterId;
   int _writeChunkSize = 20;
   bool _shouldStayConnected = false;
+  int _connectionGen = 0;
+  int _reconnectAttempt = 0;
 
   @override
   Stream<DisplayConnectionStatus> get statusStream => _statusCtrl.stream;
@@ -109,6 +111,12 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
     _status = next;
     if (!_statusCtrl.isClosed) {
       _statusCtrl.add(next);
+    }
+  }
+
+  void _emitError(String message) {
+    if (!_errorCtrl.isClosed) {
+      _errorCtrl.add(message);
     }
   }
 
@@ -173,6 +181,7 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
     _displayName = displayName;
     _counterFilterId = counterFilterId;
     _shouldStayConnected = true;
+    _reconnectAttempt = 0;
     _reconnectTimer?.cancel();
     await _establishConnection();
   }
@@ -187,8 +196,9 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
     if (_status != DisplayConnectionStatus.connected) return;
     await _sendCommand('display.subscribe', <String, dynamic>{
       'displayName': _displayName,
-      if (_counterFilterId != null && _counterFilterId!.isNotEmpty)
-        'counterId': _counterFilterId,
+      'counterId': (_counterFilterId != null && _counterFilterId!.isNotEmpty)
+          ? _counterFilterId
+          : null,
     });
   }
 
@@ -197,7 +207,9 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
     final targetId = _targetDeviceId;
     if (!_shouldStayConnected || targetId == null || targetName == null) return;
 
+    final gen = ++_connectionGen;
     await _teardownConnection();
+    if (gen != _connectionGen || !_shouldStayConnected) return;
     _emitStatus(DisplayConnectionStatus.scanning);
 
     try {
@@ -211,6 +223,7 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
           )
           .timeout(const Duration(seconds: 8));
 
+      if (gen != _connectionGen || !_shouldStayConnected) return;
       _targetDeviceId = device.id;
       _emitStatus(DisplayConnectionStatus.connecting);
 
@@ -222,6 +235,7 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
           )
           .listen(
             (u) {
+              if (gen != _connectionGen) return;
               if (u.connectionState == DeviceConnectionState.connected &&
                   !connected.isCompleted) {
                 connected.complete();
@@ -237,6 +251,7 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
               }
             },
             onError: (Object e) {
+              if (gen != _connectionGen) return;
               if (!connected.isCompleted) {
                 connected.completeError(e);
               } else if (_shouldStayConnected) {
@@ -246,12 +261,20 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
           );
 
       await connected.future.timeout(const Duration(seconds: 12));
+      if (gen != _connectionGen || !_shouldStayConnected) {
+        await _teardownConnection();
+        return;
+      }
 
       try {
         final mtu = await _ble.requestMtu(deviceId: device.id, mtu: 247);
         _writeChunkSize = (mtu - 3).clamp(20, 244);
       } catch (_) {
         _writeChunkSize = 20;
+      }
+      if (gen != _connectionGen || !_shouldStayConnected) {
+        await _teardownConnection();
+        return;
       }
 
       final tx = QualifiedCharacteristic(
@@ -264,23 +287,33 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
           .subscribeToCharacteristic(tx)
           .listen(
             (bytes) {
+              if (gen != _connectionGen) return;
               for (final frame in framer.feed(bytes)) {
                 _handleIncomingFrame(frame);
               }
             },
             onError: (Object e) {
-              _errorCtrl.add('TX 수신 오류: $e');
+              if (gen != _connectionGen) return;
+              _emitError('TX 수신 오류: $e');
               if (_shouldStayConnected) _scheduleReconnect();
             },
           );
 
+      _reconnectAttempt = 0;
       _emitStatus(DisplayConnectionStatus.connected);
       await _sendCommand('client.register', <String, dynamic>{
         'role': 'display',
         'displayName': _displayName,
-        if (_counterFilterId != null && _counterFilterId!.isNotEmpty)
-          'counterId': _counterFilterId,
+        'counterId': (_counterFilterId != null && _counterFilterId!.isNotEmpty)
+            ? _counterFilterId
+            : null,
       });
+      await requestStatus();
+
+      if (gen != _connectionGen || !_shouldStayConnected) {
+        await _teardownConnection();
+        return;
+      }
 
       _pingTimer?.cancel();
       _pingTimer = Timer.periodic(
@@ -289,11 +322,10 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
             unawaited(_sendCommand('system.ping', const <String, dynamic>{})),
       );
     } catch (e) {
-      _errorCtrl.add('순번관리하기($targetName) 연결 실패: $e');
+      if (gen != _connectionGen || !_shouldStayConnected) return;
+      _emitError('순번관리하기($targetName) 연결 실패: $e');
       _emitStatus(DisplayConnectionStatus.disconnected);
-      if (_shouldStayConnected) {
-        _scheduleReconnect();
-      }
+      _scheduleReconnect();
     }
   }
 
@@ -342,8 +374,15 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
     };
     final bytes = Uint8List.fromList(utf8.encode(jsonEncode(envelope)));
     final chunks = BlePacketFramer.chunk(bytes, maxChunkSize: _writeChunkSize);
-    for (final chunk in chunks) {
-      await _ble.writeCharacteristicWithoutResponse(rx, value: chunk);
+    try {
+      for (final chunk in chunks) {
+        await _ble.writeCharacteristicWithoutResponse(rx, value: chunk);
+      }
+    } catch (e) {
+      _emitError('BLE 송신 오류($type): $e');
+      if (_shouldStayConnected) {
+        _scheduleReconnect();
+      }
     }
   }
 
@@ -351,7 +390,11 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
     if (!_shouldStayConnected) return;
     _emitStatus(DisplayConnectionStatus.reconnecting);
     _reconnectTimer?.cancel();
-    _reconnectTimer = Timer(const Duration(seconds: 5), () {
+    final delaySeconds = (2 << _reconnectAttempt).clamp(2, 30);
+    if (_reconnectAttempt < 4) {
+      _reconnectAttempt++;
+    }
+    _reconnectTimer = Timer(Duration(seconds: delaySeconds), () {
       unawaited(_establishConnection());
     });
   }
@@ -376,6 +419,8 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
   @override
   Future<void> disconnect() async {
     _shouldStayConnected = false;
+    _connectionGen++;
+    _reconnectAttempt = 0;
     _reconnectTimer?.cancel();
     await _teardownConnection();
     _emitStatus(DisplayConnectionStatus.idle);

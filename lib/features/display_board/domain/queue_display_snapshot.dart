@@ -110,8 +110,7 @@ abstract class QueueDisplaySnapshot with _$QueueDisplaySnapshot {
           matchingCounter?.currentFormattedNumber ??
           (isTargetCallEvent ? currentFormattedNumber : '000'),
       currentCounterId: counterFilterId,
-      currentCounterName:
-          matchingCounter?.counterName ?? counterLabel ?? currentCounterName,
+      currentCounterName: matchingCounter?.counterName ?? counterLabel ?? '',
       recentCalls: matchingRecent,
       isRecall: isTargetCallEvent ? isRecall : false,
     );

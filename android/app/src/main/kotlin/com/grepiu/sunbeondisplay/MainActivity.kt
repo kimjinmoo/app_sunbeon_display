@@ -1,5 +1,6 @@
 package com.grepiu.sunbeondisplay
 
+import android.media.Ringtone
 import android.media.RingtoneManager
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
@@ -13,6 +14,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private var keepScreenOn: Boolean = true
+    private var activeRingtone: Ringtone? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -41,8 +43,7 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "playCallChime" -> {
-                        playNotificationChime()
-                        result.success(true)
+                        result.success(playNotificationChime())
                     }
 
                     else -> result.notImplemented()
@@ -50,11 +51,17 @@ class MainActivity : FlutterActivity() {
             }
     }
 
-    private fun playNotificationChime() {
-        try {
+    private fun playNotificationChime(): Boolean {
+        return try {
+            activeRingtone?.stop()
             val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            RingtoneManager.getRingtone(applicationContext, uri)?.play()
+                ?: return false
+            val ringtone = RingtoneManager.getRingtone(applicationContext, uri) ?: return false
+            activeRingtone = ringtone
+            ringtone.play()
+            true
         } catch (_: Throwable) {
+            false
         }
     }
 

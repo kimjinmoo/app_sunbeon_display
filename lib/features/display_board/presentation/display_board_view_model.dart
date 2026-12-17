@@ -59,6 +59,7 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
   StreamSubscription<String>? _errorSub;
   Timer? _highlightTimer;
   String? _lastCallEventId;
+  bool _hasUserInteraction = false;
 
   @override
   DisplayBoardUiState build() {
@@ -98,31 +99,42 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
     final savedSnapshot = await cache.loadSnapshot();
     final savedSettings = await cache.loadSettings();
     final savedDevice = await cache.loadManagerDevice();
+    if (!ref.mounted) return;
 
-    state = state.copyWith(
-      clientId: clientId,
-      snapshot: savedSnapshot ?? state.snapshot,
-      storeTitle: savedSettings.storeTitle ?? state.storeTitle,
-      announcement: savedSettings.announcement ?? state.announcement,
-      displayName: savedSettings.displayName ?? state.displayName,
-      counterFilterId: savedSettings.counterFilterId,
-      isDarkMode: savedSettings.isDarkMode,
-      soundEnabled: savedSettings.soundEnabled,
-      connectedDeviceId: savedDevice?.id,
-      connectedDeviceName: savedDevice?.name,
-    );
+    if (_lastCallEventId == null && savedSnapshot?.callEventId != null) {
+      _lastCallEventId = savedSnapshot!.callEventId;
+    }
 
-    if (savedDevice != null) {
-      final gateway = ref.read(displayTransportGatewayProvider);
-      if (await gateway.ensurePermissions()) {
-        await gateway.connect(
-          deviceId: savedDevice.id,
-          deviceName: savedDevice.name,
-          clientId: clientId,
-          displayName: state.displayName,
-          counterFilterId: savedSettings.counterFilterId,
-        );
+    if (!_hasUserInteraction) {
+      state = state.copyWith(
+        clientId: clientId,
+        snapshot: savedSnapshot ?? state.snapshot,
+        storeTitle: savedSettings.storeTitle ?? state.storeTitle,
+        announcement: savedSettings.announcement ?? state.announcement,
+        displayName: savedSettings.displayName ?? state.displayName,
+        counterFilterId: savedSettings.counterFilterId,
+        isDarkMode: savedSettings.isDarkMode,
+        soundEnabled: savedSettings.soundEnabled,
+        connectedDeviceId: savedDevice?.id,
+        connectedDeviceName: savedDevice?.name,
+      );
+
+      if (savedDevice != null) {
+        final gateway = ref.read(displayTransportGatewayProvider);
+        if (await gateway.ensurePermissions() &&
+            ref.mounted &&
+            !_hasUserInteraction) {
+          await gateway.connect(
+            deviceId: savedDevice.id,
+            deviceName: savedDevice.name,
+            clientId: clientId,
+            displayName: state.displayName,
+            counterFilterId: savedSettings.counterFilterId,
+          );
+        }
       }
+    } else if (state.clientId == null) {
+      state = state.copyWith(clientId: clientId);
     }
   }
 
@@ -131,7 +143,6 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
     final matchesFilter =
         filterId == null ||
         filterId.isEmpty ||
-        snapshot.currentCounterId == null ||
         snapshot.currentCounterId == filterId;
 
     final isNewCallEvent =
@@ -165,6 +176,7 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
     required String deviceId,
     required String deviceName,
   }) async {
+    _hasUserInteraction = true;
     final cache = ref.read(displaySnapshotCacheProvider);
     final clientId = state.clientId ?? await cache.getOrCreateClientId();
     await cache.saveManagerDevice(id: deviceId, name: deviceName);
@@ -190,6 +202,7 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
   }
 
   Future<void> disconnect() async {
+    _hasUserInteraction = true;
     await ref.read(displayTransportGatewayProvider).disconnect();
     await ref.read(displaySnapshotCacheProvider).clearManagerDevice();
     state = state.copyWith(
@@ -208,6 +221,7 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
     bool? isDarkMode,
     bool? soundEnabled,
   }) async {
+    _hasUserInteraction = true;
     final nextFilter = clearCounterFilter
         ? null
         : (counterFilterId ?? state.counterFilterId);
@@ -233,6 +247,9 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
       counterFilterId: nextFilter,
       isDarkMode: isDarkMode ?? state.isDarkMode,
       soundEnabled: soundEnabled ?? state.soundEnabled,
+      callHighlightActive: (counterFilterId != null || clearCounterFilter)
+          ? false
+          : state.callHighlightActive,
     );
 
     if (displayName != null || counterFilterId != null || clearCounterFilter) {

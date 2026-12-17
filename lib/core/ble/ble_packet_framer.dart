@@ -7,6 +7,7 @@ class BlePacketFramer {
   static const int maxFrameBytes = 16 * 1024;
 
   final List<int> _buffer = <int>[];
+  bool _discardingUntilEot = false;
 
   static List<Uint8List> chunk(Uint8List payload, {int maxChunkSize = 20}) {
     final chunkSize = maxChunkSize < 1 ? 1 : maxChunkSize;
@@ -28,13 +29,20 @@ class BlePacketFramer {
     final completedFrames = <Uint8List>[];
     for (final byte in chunk) {
       if (byte == eotByte) {
+        if (_discardingUntilEot) {
+          _discardingUntilEot = false;
+          _buffer.clear();
+          continue;
+        }
         if (_buffer.isNotEmpty) {
           completedFrames.add(Uint8List.fromList(_buffer));
           _buffer.clear();
         }
       } else {
+        if (_discardingUntilEot) continue;
         if (_buffer.length >= maxFrameBytes) {
           _buffer.clear();
+          _discardingUntilEot = true;
           continue;
         }
         _buffer.add(byte);
@@ -43,5 +51,8 @@ class BlePacketFramer {
     return completedFrames;
   }
 
-  void clear() => _buffer.clear();
+  void clear() {
+    _buffer.clear();
+    _discardingUntilEot = false;
+  }
 }

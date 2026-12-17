@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +27,9 @@ class _DisplayBoardScreenState extends ConsumerState<DisplayBoardScreen> {
   void initState() {
     super.initState();
     unawaited(ScreenKeepOnService.setEnabled(true));
+    unawaited(
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
+    );
   }
 
   @override
@@ -247,7 +251,11 @@ class _HeroCallCard extends StatelessWidget {
           color: cardColor,
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
-            color: highlight ? signalColor : AppColors.borderSubtleDark,
+            color: highlight
+                ? signalColor
+                : (cardColor == AppColors.bgSurfaceDark
+                      ? AppColors.borderSubtleDark
+                      : AppColors.borderSubtleLight),
             width: highlight ? 3 : 1,
           ),
         ),
@@ -275,7 +283,12 @@ class _HeroCallCard extends StatelessWidget {
                       color: AppColors.recallPulse,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Text('재호출', style: AppTypography.caption),
+                    child: Text(
+                      '재호출',
+                      style: AppTypography.caption.copyWith(
+                        color: AppColors.textPrimaryLight,
+                      ),
+                    ),
                   ),
                 ],
               ],
@@ -287,9 +300,13 @@ class _HeroCallCard extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              snapshot.currentCounterName.isEmpty
-                  ? '순번관리하기 연결 대기 중'
-                  : '${snapshot.currentCounterName}로 오세요',
+              snapshot.currentCalledNumber == 0
+                  ? (snapshot.currentCounterName.isEmpty
+                        ? '순번관리하기 연결 대기 중'
+                        : '${snapshot.currentCounterName} 호출 대기 중')
+                  : (snapshot.currentCounterName.isEmpty
+                        ? '호출 중'
+                        : '${snapshot.currentCounterName}로 오세요'),
               style: AppTypography.heroCounterGuide.copyWith(
                 color: primaryText,
               ),

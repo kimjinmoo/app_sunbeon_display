@@ -17,6 +17,7 @@ abstract final class AppTypography {
     fontSize: 32,
     fontWeight: FontWeight.w700,
     height: 1.2,
+    fontFeatures: tabularFeatures,
   );
 
   static const TextStyle recentCallNumber = TextStyle(
@@ -44,6 +45,7 @@ abstract final class AppTypography {
     fontSize: 18,
     fontWeight: FontWeight.w600,
     height: 1.25,
+    fontFeatures: tabularFeatures,
   );
 
   static const TextStyle caption = TextStyle(
