@@ -30,6 +30,7 @@ abstract class DisplayBoardUiState with _$DisplayBoardUiState {
     @Default(AppConstants.defaultAnnouncement) String announcement,
     @Default(true) bool isDarkMode,
     @Default(true) bool soundEnabled,
+    @Default(true) bool showCounterName,
     @Default(false) bool callHighlightActive,
     String? lastError,
   }) = _DisplayBoardUiState;
@@ -115,6 +116,7 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
         counterFilterId: savedSettings.counterFilterId,
         isDarkMode: savedSettings.isDarkMode,
         soundEnabled: savedSettings.soundEnabled,
+        showCounterName: savedSettings.showCounterName,
         connectedDeviceId: savedDevice?.id,
         connectedDeviceName: savedDevice?.name,
       );
@@ -220,6 +222,7 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
     bool clearCounterFilter = false,
     bool? isDarkMode,
     bool? soundEnabled,
+    bool? showCounterName,
   }) async {
     _hasUserInteraction = true;
     final nextFilter = clearCounterFilter
@@ -238,6 +241,7 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
           counterFilterId: clearCounterFilter ? '' : counterFilterId,
           isDarkMode: isDarkMode,
           soundEnabled: soundEnabled,
+          showCounterName: showCounterName,
         );
 
     state = state.copyWith(
@@ -247,6 +251,7 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
       counterFilterId: nextFilter,
       isDarkMode: isDarkMode ?? state.isDarkMode,
       soundEnabled: soundEnabled ?? state.soundEnabled,
+      showCounterName: showCounterName ?? state.showCounterName,
       callHighlightActive: (counterFilterId != null || clearCounterFilter)
           ? false
           : state.callHighlightActive,

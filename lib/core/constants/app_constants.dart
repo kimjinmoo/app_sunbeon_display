@@ -2,6 +2,9 @@
 abstract final class AppConstants {
   static const String appName = '순번표시하기';
   static const String applicationId = 'com.grepiu.sunbeondisplay';
+  static const String fallbackAppVersion = '1.0.0';
+  static const String versionApiHost = 'conf.grepiu.com';
+  static const String versionApiPath = '/common-api/v1/app/version';
   static const String defaultAnnouncement = '접수 후 잠시만 기다려 주시면 순서대로 안내해 드립니다.';
 
   /// Dedicated GMP-1 BLE service UUID & prefix exposed by 순번관리하기.

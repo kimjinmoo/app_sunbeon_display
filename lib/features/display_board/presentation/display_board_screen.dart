@@ -88,10 +88,12 @@ class _DisplayBoardScreenState extends ConsumerState<DisplayBoardScreen> {
                               snapshot: snapshot,
                               highlight: ui.callHighlightActive,
                               showAllCountersGrid:
+                                  ui.showCounterName &&
                                   (ui.counterFilterId == null ||
                                       ui.counterFilterId!.isEmpty) &&
                                   (snapshot.counters.length > 1 ||
                                       snapshot.counterCalls.length > 1),
+                              showCounterName: ui.showCounterName,
                               cardColor: cardColor,
                               primaryText: primaryText,
                               secondaryText: secondaryText,
@@ -119,10 +121,12 @@ class _DisplayBoardScreenState extends ConsumerState<DisplayBoardScreen> {
                               snapshot: snapshot,
                               highlight: ui.callHighlightActive,
                               showAllCountersGrid:
+                                  ui.showCounterName &&
                                   (ui.counterFilterId == null ||
                                       ui.counterFilterId!.isEmpty) &&
                                   (snapshot.counters.length > 1 ||
                                       snapshot.counterCalls.length > 1),
+                              showCounterName: ui.showCounterName,
                               cardColor: cardColor,
                               primaryText: primaryText,
                               secondaryText: secondaryText,
@@ -238,6 +242,7 @@ class _HeroCallCard extends StatelessWidget {
     required this.snapshot,
     required this.highlight,
     required this.showAllCountersGrid,
+    required this.showCounterName,
     required this.cardColor,
     required this.primaryText,
     required this.secondaryText,
@@ -246,6 +251,7 @@ class _HeroCallCard extends StatelessWidget {
   final QueueDisplaySnapshot snapshot;
   final bool highlight;
   final bool showAllCountersGrid;
+  final bool showCounterName;
   final Color cardColor;
   final Color primaryText;
   final Color secondaryText;
@@ -362,11 +368,13 @@ class _HeroCallCard extends StatelessWidget {
                   SizedBox(height: showAllCountersGrid ? 8 : 16),
                   Text(
                     snapshot.currentCalledNumber == 0
-                        ? (snapshot.currentCounterName.isEmpty
+                        ? (!showCounterName ||
+                                  snapshot.currentCounterName.isEmpty
                               ? '순번관리하기 연결 대기 중'
                               : '${snapshot.currentCounterName} 호출 대기 중')
-                        : (snapshot.currentCounterName.isEmpty
-                              ? '호출 중'
+                        : (!showCounterName ||
+                                  snapshot.currentCounterName.isEmpty
+                              ? '입장해 주세요'
                               : '${snapshot.currentCounterName}로 오세요'),
                     style: AppTypography.heroCounterGuide.copyWith(
                       color: primaryText,

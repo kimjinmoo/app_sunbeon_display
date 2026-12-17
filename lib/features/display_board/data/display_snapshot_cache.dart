@@ -19,6 +19,7 @@ class DisplaySnapshotCache {
   static const String _announcementKey = 'sunbeon_display_announcement';
   static const String _darkModeKey = 'sunbeon_display_dark_mode';
   static const String _soundEnabledKey = 'sunbeon_display_sound_enabled';
+  static const String _showCounterNameKey = 'sunbeon_display_show_counter_name';
 
   Future<String> getOrCreateClientId() async {
     final prefs = await SharedPreferences.getInstance();
@@ -77,6 +78,7 @@ class DisplaySnapshotCache {
     String? counterFilterId,
     bool? isDarkMode,
     bool? soundEnabled,
+    bool? showCounterName,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     if (storeTitle != null) await prefs.setString(_storeTitleKey, storeTitle);
@@ -97,6 +99,9 @@ class DisplaySnapshotCache {
     if (soundEnabled != null) {
       await prefs.setBool(_soundEnabledKey, soundEnabled);
     }
+    if (showCounterName != null) {
+      await prefs.setBool(_showCounterNameKey, showCounterName);
+    }
   }
 
   Future<
@@ -107,6 +112,7 @@ class DisplaySnapshotCache {
       String? counterFilterId,
       bool isDarkMode,
       bool soundEnabled,
+      bool showCounterName,
     })
   >
   loadSettings() async {
@@ -118,6 +124,7 @@ class DisplaySnapshotCache {
       counterFilterId: prefs.getString(_counterFilterKey),
       isDarkMode: prefs.getBool(_darkModeKey) ?? true,
       soundEnabled: prefs.getBool(_soundEnabledKey) ?? true,
+      showCounterName: prefs.getBool(_showCounterNameKey) ?? true,
     );
   }
 }
