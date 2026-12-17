@@ -1,23 +1,64 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/ble/ble_central_gateway.dart';
+import '../../../core/display/screen_keep_on_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/rolling_number_text.dart';
+import '../domain/queue_display_snapshot.dart';
+import 'display_board_view_model.dart';
 
-/// Placeholder main display board screen for Phase 0 scaffold.
-class DisplayBoardScreen extends StatelessWidget {
+/// Main bank-style display board screen for 순번표시하기 (Sunbeon Display).
+class DisplayBoardScreen extends ConsumerStatefulWidget {
   const DisplayBoardScreen({super.key});
 
   @override
+  ConsumerState<DisplayBoardScreen> createState() => _DisplayBoardScreenState();
+}
+
+class _DisplayBoardScreenState extends ConsumerState<DisplayBoardScreen> {
+  @override
+  void initState() {
+    super.initState();
+    unawaited(ScreenKeepOnService.setEnabled(true));
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final ui = ref.watch(displayBoardViewModelProvider);
+    final snapshot = ui.snapshot;
+    final isLandscape =
+        MediaQuery.of(context).size.width >= MediaQuery.of(context).size.height;
+
+    final bgColor = ui.isDarkMode
+        ? AppColors.bgCanvasDark
+        : AppColors.bgCanvasLight;
+    final cardColor = ui.isDarkMode
+        ? AppColors.bgSurfaceDark
+        : AppColors.bgSurfaceLight;
+    final primaryText = ui.isDarkMode
+        ? AppColors.textPrimaryDark
+        : AppColors.textPrimaryLight;
+    final secondaryText = ui.isDarkMode
+        ? AppColors.textSecondaryDark
+        : AppColors.textSecondaryLight;
+
     return Scaffold(
+      backgroundColor: bgColor,
       appBar: AppBar(
-        title: const Text('순번 안내 전광판', style: AppTypography.headerTitle),
+        backgroundColor: cardColor,
+        foregroundColor: primaryText,
+        title: Text(ui.storeTitle, style: AppTypography.headerTitle),
         actions: <Widget>[
-          IconButton(
-            tooltip: '연결 관리',
-            onPressed: () => context.push('/connection'),
-            icon: const Icon(Icons.link_rounded),
+          _ConnectionStatusPill(
+            status: ui.connectionStatus,
+            deviceName: ui.connectedDeviceName,
+            onTap: () => context.push('/connection'),
           ),
           IconButton(
             tooltip: '설정',
@@ -26,51 +67,384 @@ class DisplayBoardScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Expanded(
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: <Widget>[
-                      const Text('현재 호출 번호', style: AppTypography.headerTitle),
-                      const SizedBox(height: 16),
-                      Text(
-                        '000',
-                        style: AppTypography.heroCallNumber.copyWith(
-                          color: AppColors.callHighlight,
-                        ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Expanded(
+                child: isLandscape
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          Expanded(
+                            flex: 3,
+                            child: _HeroCallCard(
+                              snapshot: snapshot,
+                              highlight: ui.callHighlightActive,
+                              cardColor: cardColor,
+                              primaryText: primaryText,
+                              secondaryText: secondaryText,
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            flex: 2,
+                            child: _SideStatusPanel(
+                              snapshot: snapshot,
+                              cardColor: cardColor,
+                              primaryText: primaryText,
+                              secondaryText: secondaryText,
+                              isDark: ui.isDarkMode,
+                            ),
+                          ),
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          Expanded(
+                            flex: 3,
+                            child: _HeroCallCard(
+                              snapshot: snapshot,
+                              highlight: ui.callHighlightActive,
+                              cardColor: cardColor,
+                              primaryText: primaryText,
+                              secondaryText: secondaryText,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Expanded(
+                            flex: 2,
+                            child: _SideStatusPanel(
+                              snapshot: snapshot,
+                              cardColor: cardColor,
+                              primaryText: primaryText,
+                              secondaryText: secondaryText,
+                              isDark: ui.isDarkMode,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 16),
-                      const Text(
-                        '관리자 허브 연결 대기 중',
-                        style: AppTypography.heroCounterGuide,
-                        textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              Card(
+                color: cardColor,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      const Icon(
+                        Icons.campaign_rounded,
+                        color: AppColors.brandAccent,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          ui.announcement,
+                          style: AppTypography.headerTitle.copyWith(
+                            color: primaryText,
+                            fontSize: 15,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ],
                   ),
                 ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ConnectionStatusPill extends StatelessWidget {
+  const _ConnectionStatusPill({
+    required this.status,
+    required this.deviceName,
+    required this.onTap,
+  });
+
+  final DisplayConnectionStatus status;
+  final String? deviceName;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, color) = switch (status) {
+      DisplayConnectionStatus.connected => (
+        deviceName ?? '연결됨',
+        AppColors.callHighlight,
+      ),
+      DisplayConnectionStatus.scanning ||
+      DisplayConnectionStatus.connecting ||
+      DisplayConnectionStatus.reconnecting => ('연결 중', AppColors.recallPulse),
+      DisplayConnectionStatus.disconnected => (
+        '연결 끊김',
+        AppColors.connectionLost,
+      ),
+      DisplayConnectionStatus.idle => ('연결 설정', AppColors.textMutedDark),
+    };
+
+    return Padding(
+      padding: const EdgeInsets.only(right: 4),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: color),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(Icons.bluetooth_rounded, size: 15, color: color),
+              const SizedBox(width: 4),
+              Text(label, style: AppTypography.caption.copyWith(color: color)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HeroCallCard extends StatelessWidget {
+  const _HeroCallCard({
+    required this.snapshot,
+    required this.highlight,
+    required this.cardColor,
+    required this.primaryText,
+    required this.secondaryText,
+  });
+
+  final QueueDisplaySnapshot snapshot;
+  final bool highlight;
+  final Color cardColor;
+  final Color primaryText;
+  final Color secondaryText;
+
+  @override
+  Widget build(BuildContext context) {
+    final signalColor = snapshot.isRecall
+        ? AppColors.recallPulse
+        : AppColors.callHighlight;
+
+    return RepaintBoundary(
+      child: AnimatedContainer(
+        duration: AppMotion.normal,
+        decoration: BoxDecoration(
+          color: cardColor,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: highlight ? signalColor : AppColors.borderSubtleDark,
+            width: highlight ? 3 : 1,
+          ),
+        ),
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                Text(
+                  '현재 호출 번호',
+                  style: AppTypography.headerTitle.copyWith(
+                    color: secondaryText,
+                  ),
+                ),
+                if (snapshot.isRecall) ...<Widget>[
+                  const SizedBox(width: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.recallPulse,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Text('재호출', style: AppTypography.caption),
+                  ),
+                ],
+              ],
             ),
             const SizedBox(height: 16),
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: <Widget>[
-                    Text('현재 000번까지 발권', style: AppTypography.statusMetric),
-                    Text('대기 0팀', style: AppTypography.statusMetric),
-                  ],
-                ),
+            RollingNumberText(
+              snapshot.currentFormattedNumber,
+              style: AppTypography.heroCallNumber.copyWith(color: signalColor),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              snapshot.currentCounterName.isEmpty
+                  ? '순번관리하기 연결 대기 중'
+                  : '${snapshot.currentCounterName}로 오세요',
+              style: AppTypography.heroCounterGuide.copyWith(
+                color: primaryText,
               ),
+              textAlign: TextAlign.center,
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SideStatusPanel extends StatelessWidget {
+  const _SideStatusPanel({
+    required this.snapshot,
+    required this.cardColor,
+    required this.primaryText,
+    required this.secondaryText,
+    required this.isDark,
+  });
+
+  final QueueDisplaySnapshot snapshot;
+  final Color cardColor;
+  final Color primaryText;
+  final Color secondaryText;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final chipBg = isDark
+        ? AppColors.bgElevatedDark
+        : AppColors.bgElevatedLight;
+
+    return RepaintBoundary(
+      child: Card(
+        color: cardColor,
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: <Widget>[
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '현재 ${snapshot.lastIssuedFormattedNumber}번까지 발권',
+                      style: AppTypography.statusMetric.copyWith(
+                        color: AppColors.brandAccent,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '대기 ${snapshot.waitingCount}팀',
+                    style: AppTypography.statusMetric.copyWith(
+                      color: primaryText,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                '최근 호출 번호',
+                style: AppTypography.headerTitle.copyWith(color: secondaryText),
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: snapshot.recentCalls.isEmpty
+                    ? Center(
+                        child: Text(
+                          '최근 호출 내역이 없습니다.',
+                          style: AppTypography.caption.copyWith(
+                            color: secondaryText,
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        itemCount: snapshot.recentCalls.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 6),
+                        itemBuilder: (ctx, i) {
+                          final item = snapshot.recentCalls[i];
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: chipBg,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: <Widget>[
+                                Text(
+                                  item.formattedNumber,
+                                  style: AppTypography.recentCallNumber
+                                      .copyWith(color: primaryText),
+                                ),
+                                Text(
+                                  item.counterName,
+                                  style: AppTypography.headerTitle.copyWith(
+                                    color: secondaryText,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                '다음 대기 순번',
+                style: AppTypography.caption.copyWith(color: secondaryText),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: snapshot.nextWaiting.isEmpty
+                    ? <Widget>[
+                        Text(
+                          '없음',
+                          style: AppTypography.caption.copyWith(
+                            color: secondaryText,
+                          ),
+                        ),
+                      ]
+                    : snapshot.nextWaiting
+                          .map(
+                            (numStr) => Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: chipBg,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                numStr,
+                                style: AppTypography.nextWaitingChip.copyWith(
+                                  color: primaryText,
+                                ),
+                              ),
+                            ),
+                          )
+                          .toList(),
+              ),
+            ],
+          ),
         ),
       ),
     );

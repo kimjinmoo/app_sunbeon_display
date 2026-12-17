@@ -6,7 +6,7 @@
 
 ## 1. 프로젝트 기본 정보
 
-- **프로젝트명**: Sunbeon Display (순번 안내 전광판 클라이언트 앱)
+- **프로젝트명**: 순번표시하기 (Sunbeon Display — 순번 안내 전광판 클라이언트 앱)
 - **Git 저장소 URL**: `https://github.com/kimjinmoo/app_sunbeon_display.git`
 - **패키지 / Application ID**: `com.grepiu.sunbeondisplay`
   - Android `applicationId` 및 `namespace`: `com.grepiu.sunbeondisplay`

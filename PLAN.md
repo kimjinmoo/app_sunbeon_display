@@ -35,7 +35,7 @@
 
 ### 2.2 관리자 허브(`Sunbeon Manager`) 다중 채널 연동 (`N : 1 : N`)
 - **3-Way 동작 모드 (`DisplayTransportMode`)**:
-  1. **BLE Central 모드 (GMP-1)**: 관리자 앱(`SM-XXXX`)의 GATT Service(`9a4f0001-...`)에 연결해 `display.subscribe`를 등록하고, `queue.called` / `queue.state_changed` TX Notify를 실시간 수신. 연결 직후 `queue.status`로 전체 스냅샷 즉시 동기화.
+  1. **BLE Central 모드 (GMP-1)**: 관리자 앱(`SM-XXXX`)의 GATT Service(`9b5e0001-...`)에 연결해 `client.register` / `display.subscribe`를 등록하고, `queue.called` / `queue.state_changed` TX Notify를 실시간 수신. 연결 직후 `queue.status`로 전체 스냅샷 즉시 동기화.
   2. **Server 실시간 동기화 모드 (`grepiu_server`)**: 원거리·대형 매장·다수 디스플레이(`N`대) 환경에서 서버 주소 및 매장/연동 코드로 SSE/WebSocket 구독.
   3. **데모 / 시뮬레이터 모드 (`demo`)**: 관리자 앱 없이도 화면 배치, 숫자 롤링, 차임벨/TTS 사운드를 로컬에서 즉시 미리보기 및 테스트 가능.
 - **창구별 필터링 표시**: 디스플레이 설치 위치에 따라 전체 창구 통합 표시 또는 특정 창구(`counterId` 필터, 예: `1번 창구 전용 모니터`)만 필터링하여 표시.
@@ -112,10 +112,10 @@ lib/
 
 ### GATT UUID (Sunbeon Manager 동일 규격)
 - **광고 대상 접두어**: `SM-` (예: `SM-4F2A`)
-- **Primary Service UUID**: `9a4f0001-7c2b-4d8e-9b1a-6f3e2c1d0001`
-- **RX Characteristic (Write)**: `9a4f0002-7c2b-4d8e-9b1a-6f3e2c1d0002` — Display → Manager (`display.subscribe`, `queue.status`)
-- **TX Characteristic (Notify / Read)**: `9a4f0003-7c2b-4d8e-9b1a-6f3e2c1d0003` — Manager → Display (`ack`, `queue.called`, `queue.state_changed`)
-- **Device Info Characteristic (Read)**: `9a4f0004-7c2b-4d8e-9b1a-6f3e2c1d0004`
+- **Primary Service UUID**: `9b5e0001-7c2b-4d8e-9b1a-6f3e2c1d0001` (`순번관리하기` 전용 규격)
+- **RX Characteristic (Write)**: `9b5e0002-7c2b-4d8e-9b1a-6f3e2c1d0002` — Display → Manager (`client.register`, `display.subscribe`, `queue.status`)
+- **TX Characteristic (Notify / Read)**: `9b5e0003-7c2b-4d8e-9b1a-6f3e2c1d0003` — Manager → Display (`ack`, `queue.called`, `queue.state_changed`)
+- **Device Info Characteristic (Read)**: `9b5e0004-7c2b-4d8e-9b1a-6f3e2c1d0004`
 
 ### 수신 스냅샷 계약 (`QueueDisplaySnapshot`)
 ```json

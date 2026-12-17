@@ -1,14 +1,146 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Placeholder BLE (GMP-1) / Server / Demo connection screen.
-class ConnectionScreen extends StatelessWidget {
+import '../../../core/ble/ble_central_gateway.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../display_board/presentation/display_board_view_model.dart';
+
+/// BLE (GMP-1) connection & demo simulator screen for 순번표시하기.
+class ConnectionScreen extends ConsumerStatefulWidget {
   const ConnectionScreen({super.key});
 
   @override
+  ConsumerState<ConnectionScreen> createState() => _ConnectionScreenState();
+}
+
+class _ConnectionScreenState extends ConsumerState<ConnectionScreen> {
+  StreamSubscription<List<DiscoveredManagerDevice>>? _scanSub;
+  List<DiscoveredManagerDevice> _devices = const <DiscoveredManagerDevice>[];
+  bool _scanning = false;
+  int _demoCounter = 1;
+
+  @override
+  void dispose() {
+    _scanSub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _startScan() async {
+    final gateway = ref.read(displayTransportGatewayProvider);
+    final granted = await gateway.ensurePermissions();
+    if (!granted) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('블루투스 스캔/연결 권한이 필요합니다.')));
+      return;
+    }
+
+    await _scanSub?.cancel();
+    setState(() {
+      _scanning = true;
+      _devices = const <DiscoveredManagerDevice>[];
+    });
+    _scanSub = gateway.scanManagers().listen(
+      (list) {
+        if (!mounted) return;
+        setState(() => _devices = list);
+      },
+      onDone: () {
+        if (mounted) setState(() => _scanning = false);
+      },
+      onError: (_) {
+        if (mounted) setState(() => _scanning = false);
+      },
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final ui = ref.watch(displayBoardViewModelProvider);
+
     return Scaffold(
-      appBar: AppBar(title: const Text('관리자 허브 연결')),
-      body: const Center(child: Text('BLE (GMP-1) / Server SSE / Demo 연결 준비')),
+      appBar: AppBar(title: const Text('순번관리하기 연결 (BLE)')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: <Widget>[
+          Card(
+            child: ListTile(
+              leading: Icon(
+                Icons.bluetooth_connected_rounded,
+                color: ui.connectionStatus == DisplayConnectionStatus.connected
+                    ? AppColors.callHighlight
+                    : AppColors.recallPulse,
+              ),
+              title: Text(
+                ui.connectedDeviceName ?? '연결된 순번관리하기 없음',
+                style: AppTypography.headerTitle,
+              ),
+              subtitle: Text(
+                '상태: ${ui.connectionStatus.name}${ui.lastError != null ? ' · ${ui.lastError}' : ''}',
+              ),
+              trailing: ui.connectedDeviceId != null
+                  ? TextButton(
+                      onPressed: () => ref
+                          .read(displayBoardViewModelProvider.notifier)
+                          .disconnect(),
+                      child: const Text('연결 해제'),
+                    )
+                  : null,
+            ),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: _scanning ? null : _startScan,
+            icon: _scanning
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.bluetooth_searching_rounded),
+            label: Text(_scanning ? '주변 순번관리하기 검색 중...' : '주변 순번관리하기 찾기'),
+          ),
+          const SizedBox(height: 12),
+          for (final d in _devices)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.bluetooth_rounded),
+                title: Text(d.name),
+                subtitle: Text('${d.id} · 신호 ${d.rssi} dBm'),
+                trailing: FilledButton.tonal(
+                  onPressed: () async {
+                    await ref
+                        .read(displayBoardViewModelProvider.notifier)
+                        .connectToManager(deviceId: d.id, deviceName: d.name);
+                  },
+                  child: const Text('연결'),
+                ),
+              ),
+            ),
+          const SizedBox(height: 24),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.play_circle_outline_rounded),
+              title: const Text('전광판 데모 호출 테스트'),
+              subtitle: Text(
+                '다음 데모 번호: ${_demoCounter.toString().padLeft(3, '0')}',
+              ),
+              trailing: FilledButton(
+                onPressed: () {
+                  ref
+                      .read(displayBoardViewModelProvider.notifier)
+                      .simulateDemoCall(_demoCounter++);
+                },
+                child: const Text('호출 테스트'),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
