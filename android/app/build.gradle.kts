@@ -44,3 +44,7 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+if (tasks.findByName("prepareKotlinBuildScriptModel") == null) {
+    tasks.register("prepareKotlinBuildScriptModel") {}
+}
