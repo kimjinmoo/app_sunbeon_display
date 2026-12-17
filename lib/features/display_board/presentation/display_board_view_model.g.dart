@@ -138,7 +138,7 @@ final class DisplayBoardViewModelProvider
 }
 
 String _$displayBoardViewModelHash() =>
-    r'90fd91d50c0d0f2783396ccb8f525a0ee33126ed';
+    r'dd750a46bd78a1b1b6e129e9e397a1a935b017bd';
 
 abstract class _$DisplayBoardViewModel extends $Notifier<DisplayBoardUiState> {
   DisplayBoardUiState build();

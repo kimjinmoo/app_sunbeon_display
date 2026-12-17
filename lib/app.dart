@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/constants/app_constants.dart';
@@ -7,11 +8,40 @@ import 'core/theme/app_theme.dart';
 import 'features/display_board/presentation/display_board_view_model.dart';
 
 /// Root widget for 순번표시하기 (Sunbeon Display).
-class SunbeonDisplayApp extends ConsumerWidget {
-  const SunbeonDisplayApp({super.key});
+class SunbeonDisplayApp extends ConsumerStatefulWidget {
+  const SunbeonDisplayApp({
+    super.key,
+    this.initialLocation = '/splash',
+    this.splashDuration = const Duration(milliseconds: 1650),
+  });
+
+  final String initialLocation;
+  final Duration splashDuration;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SunbeonDisplayApp> createState() => _SunbeonDisplayAppState();
+}
+
+class _SunbeonDisplayAppState extends ConsumerState<SunbeonDisplayApp> {
+  late final GoRouter _router;
+
+  @override
+  void initState() {
+    super.initState();
+    _router = createAppRouter(
+      initialLocation: widget.initialLocation,
+      splashDuration: widget.splashDuration,
+    );
+  }
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final isDarkMode = ref.watch(
       displayBoardViewModelProvider.select((s) => s.isDarkMode),
     );
@@ -22,7 +52,7 @@ class SunbeonDisplayApp extends ConsumerWidget {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: isDarkMode ? ThemeMode.dark : ThemeMode.light,
-      routerConfig: appRouter,
+      routerConfig: _router,
     );
   }
 }

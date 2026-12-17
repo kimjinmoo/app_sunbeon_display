@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:sunbeon_display/app.dart';
 import 'package:sunbeon_display/core/ble/ble_central_gateway.dart';
+import 'package:sunbeon_display/core/permissions/display_permission_service.dart';
 import 'package:sunbeon_display/features/display_board/domain/queue_display_snapshot.dart';
 import 'package:sunbeon_display/features/display_board/presentation/display_board_view_model.dart';
 
@@ -18,8 +19,11 @@ void main() {
       ProviderScope(
         overrides: [
           displayTransportGatewayProvider.overrideWithValue(mockGateway),
+          displayPermissionGatewayProvider.overrideWithValue(
+            FakeDisplayPermissionGateway(),
+          ),
         ],
-        child: const SunbeonDisplayApp(),
+        child: const SunbeonDisplayApp(initialLocation: '/'),
       ),
     );
     await tester.pumpAndSettle();
@@ -53,8 +57,52 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('035'), findsWidgets);
+    expect(find.text('입장 가능'), findsOneWidget);
     expect(find.text('1번 창구로 오세요'), findsOneWidget);
     expect(find.text('현재 042번까지 발권'), findsOneWidget);
     expect(find.text('대기 7팀'), findsOneWidget);
+    expect(find.text('다음 대기자'), findsOneWidget);
+    expect(find.text('036번'), findsOneWidget);
   });
+
+  testWidgets(
+    'Splash navigates to PermissionOnboarding then DisplayBoardScreen',
+    (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final mockGateway = MockDisplayTransportGateway();
+      final fakePerms = FakeDisplayPermissionGateway(
+        initialStatus: const DisplayPermissionStatus(
+          bluetoothGranted: false,
+          bluetoothPermanentlyDenied: false,
+          onboardingCompleted: false,
+        ),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            displayTransportGatewayProvider.overrideWithValue(mockGateway),
+            displayPermissionGatewayProvider.overrideWithValue(fakePerms),
+          ],
+          child: const SunbeonDisplayApp(
+            initialLocation: '/splash',
+            splashDuration: Duration(milliseconds: 50),
+          ),
+        ),
+      );
+
+      expect(find.text('실시간 순번 안내 전광판'), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+
+      expect(find.text('전광판 시작 준비'), findsOneWidget);
+      expect(find.text('권한 허용하고 시작하기'), findsOneWidget);
+
+      await tester.tap(find.text('권한 허용하고 시작하기'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('현재 호출 번호'), findsOneWidget);
+    },
+  );
 }

@@ -126,3 +126,22 @@
 - **모션 접근성**: `MediaQuery.of(context).disableAnimations`가 `true`이면 펄스/슬라이드 애니메이션을 생략하고 즉시 값을 전환합니다.
 - **색각 이상 대응**: 호출/재호출/연결 끊김 상태를 색상 외에 텍스트 라벨(`호출 중`, `재호출`, `연결 끊김`)과 아이콘으로 명확히 병기합니다.
 - **장시간 구동 안정성**: 히어로 번호와 최근 호출 패널에 `RepaintBoundary`를 적용하고, 초 단위 시계와 호출 카드의 리빌드 스코프를 완전히 분리해 24시간 무인 전광판 구동 시에도 메모리 누수나 프레임 드랍이 없도록 합니다.
+
+---
+
+## 7. 스플래시 & 최초 실행 권한 온보딩 스펙
+
+### 7.1 스플래시 화면 (`/splash`)
+- **배경 및 네이티브 런치 조화**: Android `launch_background.xml`을 `#090D16`(`bgCanvasDark`)로 통일하고, Flutter 스플래시는 `callHighlight`(14% alpha) → `bgCanvasDark` 방사형 글로우 위에 와이드 전광판 모티프를 배치합니다.
+- **애니메이션 시퀀스 (`1650ms`)**:
+  - 와이드 전광판 카드(`210dp`, 라운딩 24) 시그널 그린(`callHighlight`) 보더 펄스(`AppMotion.callPulse`) + `RepaintBoundary` 격리.
+  - 내부 `CALLING` 라이브 도트 + 롤링 번호 전환(`001 → 002 → 003`, `tabularFigures`) + `1번 창구` 미니 뱃지.
+  - 타이틀(`순번표시하기`) 및 서브타이틀(`실시간 순번 안내 전광판`) 순차 페이드·슬라이드 업(`220ms`, `400ms`).
+- **라우팅 분기**: 애니메이션 종료 후 `DisplayPermissionGateway.checkStatus()` 결과에 따라 `/permissions` 또는 `/`로 이동합니다.
+
+### 7.2 최초 실행 필요 권한 안내 (`/permissions`)
+- **레이아웃**: 최대 폭 `580dp` 중앙 정렬(세로/가로 태블릿·TV 대응), 상단 `전광판 시작 준비` 뱃지 + 타이틀 + 권한/환경 카드 목록 + 하단 고정 CTA 버튼.
+- **항목 구성**:
+  1. **블루투스 검색 및 연결 (`필수`)**: `BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT` — 순번관리하기 허브 검색 및 실시간 호출 수신 안내.
+  2. **화면 항상 켜짐 · 전체화면 (`자동 적용`)**: Wake-lock 및 Immersive 모드 자동 적용 안내.
+- **영구 거부 대응**: 거부 시 `recallPulse` 경고 배너 + `[설정 열기]` 버튼을 제공하고, 복귀(`AppLifecycleState.resumed`) 시 자동 재검사합니다.
