@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/app_info/app_version_service.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/display/screen_keep_on_service.dart';
 import '../../../core/licenses/app_license_registry.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
@@ -22,6 +23,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   late final TextEditingController _displayNameCtrl;
   late final TextEditingController _announcementCtrl;
   bool _initialized = false;
+  bool _keepScreenOn = true;
   String _appVersion = AppConstants.fallbackAppVersion;
 
   @override
@@ -30,13 +32,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _titleCtrl = TextEditingController();
     _displayNameCtrl = TextEditingController();
     _announcementCtrl = TextEditingController();
-    _loadAppVersion();
+    _loadInitialSettings();
   }
 
-  Future<void> _loadAppVersion() async {
+  Future<void> _loadInitialSettings() async {
+    final keepOn = await ScreenKeepOnService.loadSavedPreference();
     final version = await AppVersionService.getCurrentVersion();
     if (!mounted) return;
-    setState(() => _appVersion = version);
+    setState(() {
+      _keepScreenOn = keepOn;
+      _appVersion = version;
+    });
   }
 
   Future<void> _openVersionCheckDialog() async {
@@ -72,6 +78,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           Card(
             child: Column(
               children: <Widget>[
+                SwitchListTile.adaptive(
+                  title: const Text('화면 켜짐 유지'),
+                  subtitle: const Text('전광판 표시 중 화면이 자동으로 꺼지지 않도록 유지합니다.'),
+                  value: _keepScreenOn,
+                  onChanged: (v) async {
+                    setState(() => _keepScreenOn = v);
+                    await ScreenKeepOnService.setEnabled(v);
+                  },
+                ),
+                const Divider(height: 1),
                 SwitchListTile.adaptive(
                   title: const Text('어두운 전광판 테마 (고대비 Dark)'),
                   subtitle: const Text(

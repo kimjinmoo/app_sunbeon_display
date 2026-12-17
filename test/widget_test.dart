@@ -143,6 +143,8 @@ void main() {
     await tester.tap(find.byTooltip('설정'));
     await tester.pumpAndSettle();
 
+    expect(find.text('화면 켜짐 유지'), findsOneWidget);
+
     await tester.scrollUntilVisible(
       find.text('버전 및 업데이트'),
       250,

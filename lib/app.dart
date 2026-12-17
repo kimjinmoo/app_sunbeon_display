@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/constants/app_constants.dart';
+import 'core/display/screen_keep_on_service.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'features/display_board/presentation/display_board_view_model.dart';
@@ -32,6 +33,7 @@ class _SunbeonDisplayAppState extends ConsumerState<SunbeonDisplayApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(ScreenKeepOnService.restoreSavedPreference());
     _router = createAppRouter(
       initialLocation: widget.initialLocation,
       splashDuration: widget.splashDuration,

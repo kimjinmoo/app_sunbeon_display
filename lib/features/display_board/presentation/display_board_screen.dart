@@ -33,7 +33,7 @@ class _DisplayBoardScreenState extends ConsumerState<DisplayBoardScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    unawaited(ScreenKeepOnService.setEnabled(true));
+    unawaited(ScreenKeepOnService.restoreSavedPreference());
     unawaited(
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
     );
