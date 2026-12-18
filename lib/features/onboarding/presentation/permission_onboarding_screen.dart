@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/constants/app_constants.dart';
 import '../../../core/permissions/display_permission_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_motion.dart';
@@ -24,6 +25,7 @@ class _PermissionOnboardingScreenState
     with WidgetsBindingObserver {
   DisplayPermissionStatus? _status;
   bool _requesting = false;
+  bool _privacyAgreed = false;
 
   @override
   void initState() {
@@ -52,7 +54,7 @@ class _PermissionOnboardingScreenState
   }
 
   Future<void> _onPrimaryPressed() async {
-    if (_requesting) return;
+    if (_requesting || !_privacyAgreed) return;
     setState(() => _requesting = true);
     try {
       final gateway = ref.read(displayPermissionGatewayProvider);
@@ -79,6 +81,16 @@ class _PermissionOnboardingScreenState
 
   Future<void> _openSettings() async {
     await ref.read(displayPermissionGatewayProvider).openSystemSettings();
+  }
+
+  Future<void> _openPrivacyPolicyDialog() async {
+    final agreed = await showDialog<bool>(
+      context: context,
+      builder: (_) => const _DisplayPrivacyPolicyDialog(),
+    );
+    if (agreed == true && mounted) {
+      setState(() => _privacyAgreed = true);
+    }
   }
 
   @override
@@ -174,7 +186,7 @@ class _PermissionOnboardingScreenState
                                 title: '블루투스 검색 및 연결',
                                 badgeLabel: '필수',
                                 description:
-                                    '순번관리하기 허브를 검색하고 1:N 실시간 호출 번호를 수신하기 위해 필요합니다.',
+                                    '순번관리하기 기기를 검색하고 실시간 호출 번호를 수신하기 위해 필요합니다.',
                                 granted: status?.bluetoothGranted ?? false,
                                 surfaceColor: surfaceColor,
                                 borderColor: borderColor,
@@ -241,11 +253,23 @@ class _PermissionOnboardingScreenState
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
+                  _DisplayPrivacyConsentCard(
+                    agreed: _privacyAgreed,
+                    surfaceColor: surfaceColor,
+                    borderColor: borderColor,
+                    primaryText: primaryText,
+                    secondaryText: secondaryText,
+                    onChanged: (v) => setState(() => _privacyAgreed = v),
+                    onViewPolicy: _openPrivacyPolicyDialog,
+                  ),
+                  const SizedBox(height: 12),
                   SizedBox(
                     height: 54,
                     child: FilledButton.icon(
-                      onPressed: _requesting ? null : _onPrimaryPressed,
+                      onPressed: (_requesting || !_privacyAgreed)
+                          ? null
+                          : _onPrimaryPressed,
                       icon: _requesting
                           ? const SizedBox(
                               width: 18,
@@ -385,6 +409,241 @@ class _DisplayPermissionCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _DisplayPrivacyConsentCard extends StatelessWidget {
+  const _DisplayPrivacyConsentCard({
+    required this.agreed,
+    required this.surfaceColor,
+    required this.borderColor,
+    required this.primaryText,
+    required this.secondaryText,
+    required this.onChanged,
+    required this.onViewPolicy,
+  });
+
+  final bool agreed;
+  final Color surfaceColor;
+  final Color borderColor;
+  final Color primaryText;
+  final Color secondaryText;
+  final ValueChanged<bool> onChanged;
+  final VoidCallback onViewPolicy;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: surfaceColor,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: agreed ? AppColors.callHighlight : borderColor,
+          width: agreed ? 1.4 : 1,
+        ),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => onChanged(!agreed),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          child: Row(
+            children: <Widget>[
+              Checkbox(
+                value: agreed,
+                onChanged: (v) => onChanged(v ?? false),
+                visualDensity: VisualDensity.compact,
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      '[필수] 개인정보처리방침 및 면책 조항 동의',
+                      style: AppTypography.caption.copyWith(
+                        color: primaryText,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '로컬 전광판 운영 및 블루투스 통신 면책 사항을 확인합니다.',
+                      style: AppTypography.caption.copyWith(
+                        color: secondaryText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              TextButton(
+                onPressed: onViewPolicy,
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                ),
+                child: const Text('전문 보기'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DisplayPrivacyPolicyDialog extends StatelessWidget {
+  const _DisplayPrivacyPolicyDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final secondaryText = isDark
+        ? AppColors.textSecondaryDark
+        : AppColors.textSecondaryLight;
+    final borderColor = isDark
+        ? AppColors.borderSubtleDark
+        : AppColors.borderSubtleLight;
+
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480, maxHeight: 620),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 20, 14, 12),
+              child: Row(
+                children: <Widget>[
+                  const Expanded(
+                    child: Text(
+                      '개인정보처리방침 및 면책 조항',
+                      style: AppTypography.headerTitle,
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      '1. 개인정보 미수집 및 로컬 저장 안내',
+                      style: AppTypography.caption.copyWith(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '순번표시하기는 고객의 이름·연락처 등 개인 식별 정보를 수집·저장하지 않으며, 전광판 표시 설정과 마지막 수신 순번 스냅샷만 이용자 단말기 내부에 보관합니다.',
+                      style: AppTypography.caption.copyWith(
+                        color: secondaryText,
+                        height: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.recallPulse.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: AppColors.recallPulse.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            '2. 필수 면책 조항 (로컬 전광판 운영 책임 한계)',
+                            style: AppTypography.caption.copyWith(
+                              fontSize: 14,
+                              color: AppColors.recallPulse,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            '• 본 앱은 로컬 단말기에서 블루투스로 호출 번호를 표시하는 보조 전광판 도구입니다.\n'
+                            '• 전파 간섭, 기기 간 거리, OS 절전 정책, 단말기 고장·전원 차단 등으로 인한 연결 끊김, 호출 번호 미표시, 알림음 미재생, 표시 지연 및 이로 인한 영업 손실·고객 분쟁에 대해 개발자의 고의 또는 중대한 과실이 없는 한 법적 책임을 지지 않습니다.\n'
+                            '• 실제 고객 응대 및 호출 확인 책임은 매장 운영자(이용자)에게 있습니다.',
+                            style: AppTypography.caption.copyWith(height: 1.55),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: borderColor),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            '전체 개인정보처리방침 웹페이지',
+                            style: AppTypography.caption.copyWith(
+                              color: secondaryText,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          SelectableText(
+                            AppConstants.privacyPolicyUrl,
+                            style: AppTypography.caption.copyWith(
+                              color: AppColors.brandPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: const Text('닫기'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: FilledButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      child: const Text('동의하고 닫기'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

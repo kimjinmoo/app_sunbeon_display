@@ -108,6 +108,14 @@ void main() {
       expect(find.text('전광판 시작 준비'), findsOneWidget);
       expect(find.text('권한 허용하고 시작하기'), findsOneWidget);
 
+      // Must remain blocked until privacy policy & disclaimer consent is checked.
+      await tester.tap(find.text('권한 허용하고 시작하기'));
+      await tester.pumpAndSettle();
+      expect(find.text('전광판 시작 준비'), findsOneWidget);
+
+      await tester.tap(find.text('[필수] 개인정보처리방침 및 면책 조항 동의'));
+      await tester.pumpAndSettle();
+
       await tester.tap(find.text('권한 허용하고 시작하기'));
       await tester.pumpAndSettle();
 
