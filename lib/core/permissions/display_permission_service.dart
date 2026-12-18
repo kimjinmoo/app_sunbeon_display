@@ -68,6 +68,7 @@ class AndroidDisplayPermissionGateway implements DisplayPermissionGateway {
       await <Permission>[
         Permission.bluetoothScan,
         Permission.bluetoothConnect,
+        Permission.notification,
       ].request();
     }
     return checkStatus();

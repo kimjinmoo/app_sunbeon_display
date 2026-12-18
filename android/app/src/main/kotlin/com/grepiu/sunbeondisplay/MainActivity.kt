@@ -1,12 +1,18 @@
 package com.grepiu.sunbeondisplay
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.Ringtone
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
 import android.view.WindowManager
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -18,6 +24,7 @@ class MainActivity : FlutterActivity() {
         private const val SOUND_CHANNEL = "com.grepiu.sunbeondisplay/sound"
         private const val APP_INFO_CHANNEL = "com.grepiu.sunbeondisplay/app_info"
         private const val BLE_KEEP_ALIVE_CHANNEL = "com.grepiu.sunbeondisplay/ble_keep_alive"
+        private const val REQ_POST_NOTIFICATIONS = 9702
     }
 
     private var keepScreenOn: Boolean = true
@@ -118,6 +125,7 @@ class MainActivity : FlutterActivity() {
                         }
                         try {
                             ContextCompat.startForegroundService(this, intent)
+                            requestNotificationPermissionIfNeeded()
                             result.success(true)
                         } catch (_: Throwable) {
                             result.success(false)
@@ -134,6 +142,11 @@ class MainActivity : FlutterActivity() {
                     }
 
                     "isRunning" -> result.success(DisplayBleKeepAliveService.isRunning)
+
+                    "requestIgnoreBatteryOptimization" -> {
+                        requestBatteryOptimizationExemptionIfNeeded()
+                        result.success(null)
+                    }
 
                     else -> result.notImplemented()
                 }
@@ -171,6 +184,35 @@ class MainActivity : FlutterActivity() {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
             window.decorView.keepScreenOn = enabled
+        }
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                REQ_POST_NOTIFICATIONS
+            )
+        }
+    }
+
+    @SuppressLint("BatteryLife")
+    private fun requestBatteryOptimizationExemptionIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+                val intent = Intent(
+                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:$packageName")
+                )
+                startActivity(intent)
+            }
+        } catch (_: Throwable) {
         }
     }
 }

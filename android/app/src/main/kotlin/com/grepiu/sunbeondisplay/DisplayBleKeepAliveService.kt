@@ -166,8 +166,12 @@ class DisplayBleKeepAliveService : Service() {
             .setContentTitle("순번표시하기 연동 유지 중")
             .setContentText("$managerName 와 실시간 순번 동기화 중")
             .setSmallIcon(R.mipmap.ic_launcher)
+            .setCategory(Notification.CATEGORY_SERVICE)
             .setOngoing(true)
             .apply {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+                }
                 if (contentIntent != null) {
                     setContentIntent(contentIntent)
                 }

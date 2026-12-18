@@ -321,6 +321,7 @@ class FlutterReactiveBleDisplayGateway implements DisplayTransportGateway {
 
       _reconnectAttempt = 0;
       _emitStatus(DisplayConnectionStatus.connected);
+      unawaited(DisplayBleKeepAliveService.start(managerName: targetName));
       await _sendCommand('client.register', <String, dynamic>{
         'role': 'display',
         'displayName': _displayName,
