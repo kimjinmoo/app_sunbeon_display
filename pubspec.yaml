@@ -1,7 +1,7 @@
 name: sunbeon_display
 description: "순번표시하기 - 순번 안내 전광판 클라이언트 앱"
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.0+2
 
 environment:
   sdk: ^3.12.0
