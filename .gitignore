@@ -50,3 +50,8 @@ app.*.map.json
 # Firebase config (local only — do not commit)
 android/app/google-services.json
 ios/Runner/GoogleService-Info.plist
+
+# Android release signing keys (local only — do not commit)
+android/key.properties
+*.jks
+*.keystore
