@@ -8,6 +8,7 @@ import '../../../core/licenses/app_license_registry.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../display_board/presentation/display_board_view_model.dart';
+import '../../onboarding/presentation/permission_onboarding_screen.dart';
 
 /// Display board settings screen for store title, display name, chime sound,
 /// and theme.
@@ -186,6 +187,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       subtitle: Text('현재 버전 v$_appVersion · 최신 버전 확인'),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: _openVersionCheckDialog,
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.privacy_tip_outlined),
+                      title: const Text('개인정보처리방침 및 면책 조항'),
+                      subtitle: const Text('로컬 전광판 데이터 처리 안내 및 서비스 면책 사항 확인'),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () {
+                        showDialog<void>(
+                          context: context,
+                          builder: (_) => const DisplayPrivacyPolicyDialog(
+                            showAgreeButton: false,
+                          ),
+                        );
+                      },
                     ),
                     const Divider(height: 1),
                     ListTile(

@@ -86,7 +86,7 @@ class _PermissionOnboardingScreenState
   Future<void> _openPrivacyPolicyDialog() async {
     final agreed = await showDialog<bool>(
       context: context,
-      builder: (_) => const _DisplayPrivacyPolicyDialog(),
+      builder: (_) => const DisplayPrivacyPolicyDialog(),
     );
     if (agreed == true && mounted) {
       setState(() => _privacyAgreed = true);
@@ -494,8 +494,10 @@ class _DisplayPrivacyConsentCard extends StatelessWidget {
   }
 }
 
-class _DisplayPrivacyPolicyDialog extends StatelessWidget {
-  const _DisplayPrivacyPolicyDialog();
+class DisplayPrivacyPolicyDialog extends StatelessWidget {
+  const DisplayPrivacyPolicyDialog({super.key, this.showAgreeButton = true});
+
+  final bool showAgreeButton;
 
   @override
   Widget build(BuildContext context) {
@@ -623,24 +625,29 @@ class _DisplayPrivacyPolicyDialog extends StatelessWidget {
             const Divider(height: 1),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(context, false),
-                      child: const Text('닫기'),
+              child: showAgreeButton
+                  ? Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => Navigator.pop(context, false),
+                            child: const Text('닫기'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          flex: 2,
+                          child: FilledButton(
+                            onPressed: () => Navigator.pop(context, true),
+                            child: const Text('동의하고 닫기'),
+                          ),
+                        ),
+                      ],
+                    )
+                  : FilledButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('확인'),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    flex: 2,
-                    child: FilledButton(
-                      onPressed: () => Navigator.pop(context, true),
-                      child: const Text('동의하고 닫기'),
-                    ),
-                  ),
-                ],
-              ),
             ),
           ],
         ),
