@@ -77,6 +77,7 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
   bool _hasUserInteraction = false;
   bool _wasConnected = false;
   Completer<void> _initCompleter = Completer<void>();
+  Future<bool>? _inFlightCheckAndSync;
 
   /// Completes once persisted settings and paired manager device are loaded.
   Future<void> ensureInitialized() => _initCompleter.future;
@@ -319,7 +320,21 @@ class DisplayBoardViewModel extends _$DisplayBoardViewModel {
 
   /// Verifies connection to the saved Manager hub and requests latest queue
   /// snapshot, reconnecting if necessary. Returns `true` when connected.
-  Future<bool> checkConnectionAndSync() async {
+  /// Deduplicates concurrent calls (e.g. app-wide resume + modal check).
+  Future<bool> checkConnectionAndSync() {
+    final existing = _inFlightCheckAndSync;
+    if (existing != null) return existing;
+    final op = _runCheckConnectionAndSync();
+    _inFlightCheckAndSync = op;
+    op.whenComplete(() {
+      if (identical(_inFlightCheckAndSync, op)) {
+        _inFlightCheckAndSync = null;
+      }
+    });
+    return op;
+  }
+
+  Future<bool> _runCheckConnectionAndSync() async {
     await ensureInitialized();
     if (!ref.mounted) return false;
     final deviceId = state.connectedDeviceId;

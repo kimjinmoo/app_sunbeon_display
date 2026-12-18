@@ -72,137 +72,145 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('순번표시하기 설정')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: <Widget>[
-          Card(
-            child: Column(
-              children: <Widget>[
-                SwitchListTile.adaptive(
-                  title: const Text('화면 켜짐 유지'),
-                  subtitle: const Text('전광판 표시 중 화면이 자동으로 꺼지지 않도록 유지합니다.'),
-                  value: _keepScreenOn,
-                  onChanged: (v) async {
-                    setState(() => _keepScreenOn = v);
-                    await ScreenKeepOnService.setEnabled(v);
-                  },
-                ),
-                const Divider(height: 1),
-                SwitchListTile.adaptive(
-                  title: const Text('어두운 전광판 테마 (고대비 Dark)'),
-                  subtitle: const Text(
-                    '기본값은 밝은 톤이며, 어두운 환경에서는 Dark 모드를 켤 수 있습니다.',
-                  ),
-                  value: ui.isDarkMode,
-                  onChanged: (v) => ref
-                      .read(displayBoardViewModelProvider.notifier)
-                      .updateSettings(isDarkMode: v),
-                ),
-                const Divider(height: 1),
-                SwitchListTile.adaptive(
-                  title: const Text('순번 호출 알림음'),
-                  subtitle: const Text('새 순번이 호출될 때 알림음을 울립니다.'),
-                  value: ui.soundEnabled,
-                  onChanged: (v) => ref
-                      .read(displayBoardViewModelProvider.notifier)
-                      .updateSettings(soundEnabled: v),
-                ),
-                const Divider(height: 1),
-                SwitchListTile.adaptive(
-                  title: const Text('창구 안내 표시'),
-                  subtitle: const Text('끄면 창구 구분 없이 번호와 "입장해 주세요" 안내만 표시합니다.'),
-                  value: ui.showCounterName,
-                  onChanged: (v) => ref
-                      .read(displayBoardViewModelProvider.notifier)
-                      .updateSettings(showCounterName: v),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  TextField(
-                    controller: _displayNameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: '이 전광판 단말 이름 (순번관리하기에 표시)',
-                      border: OutlineInputBorder(),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: <Widget>[
+              Card(
+                child: Column(
+                  children: <Widget>[
+                    SwitchListTile.adaptive(
+                      title: const Text('화면 켜짐 유지'),
+                      subtitle: const Text('전광판 표시 중 화면이 자동으로 꺼지지 않도록 유지합니다.'),
+                      value: _keepScreenOn,
+                      onChanged: (v) async {
+                        setState(() => _keepScreenOn = v);
+                        await ScreenKeepOnService.setEnabled(v);
+                      },
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _titleCtrl,
-                    decoration: const InputDecoration(
-                      labelText: '상단 매장/안내 타이틀',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _announcementCtrl,
-                    decoration: const InputDecoration(
-                      labelText: '하단 안내 문구',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: () async {
-                      await ref
+                    const Divider(height: 1),
+                    SwitchListTile.adaptive(
+                      title: const Text('어두운 전광판 테마 (고대비 Dark)'),
+                      subtitle: const Text(
+                        '기본값은 밝은 톤이며, 어두운 환경에서는 Dark 모드를 켤 수 있습니다.',
+                      ),
+                      value: ui.isDarkMode,
+                      onChanged: (v) => ref
                           .read(displayBoardViewModelProvider.notifier)
-                          .updateSettings(
-                            displayName: _displayNameCtrl.text.trim(),
-                            storeTitle: _titleCtrl.text.trim(),
-                            announcement: _announcementCtrl.text.trim(),
-                          );
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('전광판 설정을 저장했습니다.')),
-                      );
-                    },
-                    child: const Text('저장'),
-                  ),
-                ],
+                          .updateSettings(isDarkMode: v),
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile.adaptive(
+                      title: const Text('순번 호출 알림음'),
+                      subtitle: const Text('새 순번이 호출될 때 알림음을 울립니다.'),
+                      value: ui.soundEnabled,
+                      onChanged: (v) => ref
+                          .read(displayBoardViewModelProvider.notifier)
+                          .updateSettings(soundEnabled: v),
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile.adaptive(
+                      title: const Text('창구 안내 표시'),
+                      subtitle: const Text(
+                        '끄면 창구 구분 없이 번호와 "입장해 주세요" 안내만 표시합니다.',
+                      ),
+                      value: ui.showCounterName,
+                      onChanged: (v) => ref
+                          .read(displayBoardViewModelProvider.notifier)
+                          .updateSettings(showCounterName: v),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: Column(
-              children: <Widget>[
-                ListTile(
-                  leading: const Icon(Icons.system_update_rounded),
-                  title: const Text('버전 및 업데이트'),
-                  subtitle: Text('현재 버전 v$_appVersion · 최신 버전 확인'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: _openVersionCheckDialog,
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.description_outlined),
-                  title: const Text('오픈소스 라이선스'),
-                  subtitle: const Text(
-                    'Pretendard 폰트(SIL OFL 1.1) 및 사용된 오픈소스 라이선스 고지',
+              const SizedBox(height: 12),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      TextField(
+                        controller: _displayNameCtrl,
+                        decoration: const InputDecoration(
+                          labelText: '이 전광판 단말 이름 (순번관리하기에 표시)',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _titleCtrl,
+                        decoration: const InputDecoration(
+                          labelText: '상단 매장/안내 타이틀',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _announcementCtrl,
+                        decoration: const InputDecoration(
+                          labelText: '하단 안내 문구',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        onPressed: () async {
+                          await ref
+                              .read(displayBoardViewModelProvider.notifier)
+                              .updateSettings(
+                                displayName: _displayNameCtrl.text.trim(),
+                                storeTitle: _titleCtrl.text.trim(),
+                                announcement: _announcementCtrl.text.trim(),
+                              );
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('전광판 설정을 저장했습니다.')),
+                          );
+                        },
+                        child: const Text('저장'),
+                      ),
+                    ],
                   ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () {
-                    AppLicenseRegistry.register();
-                    showLicensePage(
-                      context: context,
-                      applicationName: AppConstants.appName,
-                      applicationVersion: 'v$_appVersion',
-                      applicationLegalese: '© Grepiu. All rights reserved.',
-                    );
-                  },
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 12),
+              Card(
+                child: Column(
+                  children: <Widget>[
+                    ListTile(
+                      leading: const Icon(Icons.system_update_rounded),
+                      title: const Text('버전 및 업데이트'),
+                      subtitle: Text('현재 버전 v$_appVersion · 최신 버전 확인'),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: _openVersionCheckDialog,
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.description_outlined),
+                      title: const Text('오픈소스 라이선스'),
+                      subtitle: const Text(
+                        'Pretendard 폰트(SIL OFL 1.1) 및 사용된 오픈소스 라이선스 고지',
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () {
+                        AppLicenseRegistry.register();
+                        showLicensePage(
+                          context: context,
+                          applicationName: AppConstants.appName,
+                          applicationVersion: 'v$_appVersion',
+                          applicationLegalese: '© Grepiu. All rights reserved.',
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

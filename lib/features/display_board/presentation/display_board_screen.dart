@@ -127,8 +127,10 @@ class _DisplayBoardScreenState extends ConsumerState<DisplayBoardScreen>
         }
       },
     );
-    final isLandscape =
-        MediaQuery.of(context).size.width >= MediaQuery.of(context).size.height;
+    final size = MediaQuery.of(context).size;
+    final isLandscape = size.width >= size.height;
+    final isCompactMobile = size.shortestSide < 420;
+    final outerPadding = isCompactMobile ? 12.0 : 20.0;
 
     final bgColor = ui.isDarkMode
         ? AppColors.bgCanvasDark
@@ -148,7 +150,12 @@ class _DisplayBoardScreenState extends ConsumerState<DisplayBoardScreen>
       appBar: AppBar(
         backgroundColor: cardColor,
         foregroundColor: primaryText,
-        title: Text(ui.storeTitle, style: AppTypography.headerTitle),
+        title: Text(
+          ui.storeTitle,
+          style: AppTypography.headerTitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         actions: <Widget>[
           _ConnectionStatusPill(
             status: ui.connectionStatus,
@@ -164,7 +171,7 @@ class _DisplayBoardScreenState extends ConsumerState<DisplayBoardScreen>
       ),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: EdgeInsets.all(outerPadding),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
