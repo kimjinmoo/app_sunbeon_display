@@ -9,21 +9,14 @@ abstract final class DisplayBleKeepAliveService {
   static const MethodChannel _channel = MethodChannel(
     'com.grepiu.sunbeondisplay/ble_keep_alive',
   );
-  static bool _batteryOptimizationPrompted = false;
 
   static Future<bool> start({required String managerName}) async {
     if (kIsWeb || !Platform.isAndroid) return false;
     try {
-      final started =
-          await _channel.invokeMethod<bool>('start', <String, dynamic>{
+      return await _channel.invokeMethod<bool>('start', <String, dynamic>{
             'managerName': managerName,
           }) ??
           false;
-      if (started && !_batteryOptimizationPrompted) {
-        _batteryOptimizationPrompted = true;
-        await _channel.invokeMethod<void>('requestIgnoreBatteryOptimization');
-      }
-      return started;
     } catch (e) {
       debugPrint('DisplayBleKeepAliveService.start failed: $e');
       return false;

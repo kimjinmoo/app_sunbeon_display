@@ -1,16 +1,12 @@
 package com.grepiu.sunbeondisplay
 
 import android.Manifest
-import android.annotation.SuppressLint
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.Ringtone
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
-import android.os.PowerManager
-import android.provider.Settings
 import android.view.WindowManager
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -143,11 +139,6 @@ class MainActivity : FlutterActivity() {
 
                     "isRunning" -> result.success(DisplayBleKeepAliveService.isRunning)
 
-                    "requestIgnoreBatteryOptimization" -> {
-                        requestBatteryOptimizationExemptionIfNeeded()
-                        result.success(null)
-                    }
-
                     else -> result.notImplemented()
                 }
             }
@@ -197,22 +188,6 @@ class MainActivity : FlutterActivity() {
                 arrayOf(Manifest.permission.POST_NOTIFICATIONS),
                 REQ_POST_NOTIFICATIONS
             )
-        }
-    }
-
-    @SuppressLint("BatteryLife")
-    private fun requestBatteryOptimizationExemptionIfNeeded() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
-        try {
-            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-            if (!pm.isIgnoringBatteryOptimizations(packageName)) {
-                val intent = Intent(
-                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                    Uri.parse("package:$packageName")
-                )
-                startActivity(intent)
-            }
-        } catch (_: Throwable) {
         }
     }
 }
