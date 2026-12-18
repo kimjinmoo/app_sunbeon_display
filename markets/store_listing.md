@@ -63,10 +63,11 @@
 
 ---
 
-## 5. 스토어 아이콘 자산
+## 5. 스토어 아이콘 · 그래픽 자산
 
 - 고해상도 원본 아이콘: `markets/app_icon_1024.png` (1024×1024)
 - Google Play 등록용 아이콘: `markets/google_play_icon_512.png` (512×512)
+- Google Play 그래픽 이미지 (Feature Graphic): `markets/feature_graphic_1024x500.png` (1024×500)
 
 ---
 
